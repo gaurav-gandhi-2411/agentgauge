@@ -11,10 +11,10 @@
   },
   "inputs": {
     "evals/fixtures/v2_2_causal_chain_multimodel.json": {
-      "sha256": "f0d389046c2a4adac4194c846a35730c84bc643dd3445bb3ee599b216096bd88"
+      "sha256": "03233627f40edfb5ea20d561bee8e3528202b3d9095582026030c023fd02c9ec"
     },
     "evals/fixtures/v2_4_blocking_remeasurement.json": {
-      "sha256": "345ec2ad6c7ced57286d8af9403049e689f8862a56176218f72bbbc244dfc29f"
+      "sha256": "4f7b1a86dfa6da9a76e4cd514954e787e74594256e746102c2ca2a2b95dfd9d7"
     }
   },
   "v2_4_remeasurement_delta_values_identical_to_v2_2": true,
