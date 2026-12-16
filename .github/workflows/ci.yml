@@ -10,6 +10,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Least privilege for the GITHUB_TOKEN: every job here only reads the repository (checkout, tests,
+# audits, renders). Without this block the token gets the repository's default permissions, which
+# CodeQL flags as actions/missing-workflow-permissions (alerts #1-#3, #6-#10).
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
