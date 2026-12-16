@@ -18,6 +18,14 @@ updates:
       - gaurav-gandhi-2411
     labels:
       - dependencies
+    # mcp 2.x breaks agentgauge (McpError->MCPError, Tool.inputSchema->input_schema,
+    # FastMCP->MCPServer, low-level Server decorators removed); evidence: the red CI on
+    # Dependabot PR #126 (mcp 2.3.0: verify, python-compat and windows-tests all fail). The
+    # migration needs its own PR, so major bumps must not arrive as an auto-PR that widens the
+    # pyproject cap.
+    ignore:
+      - dependency-name: "mcp"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions — keep action versions current.
   # daily, not weekly: a newly-merged workflow job can introduce pins that are
