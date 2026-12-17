@@ -20,7 +20,14 @@ from rich.markup import escape
 
 from agentgauge import __version__
 from agentgauge.audit import AuditReport, CoverageSummary, run_audit, summarize_constraint_coverage
-from agentgauge.client import cleanup_connection, connect_http, connect_stdio
+from agentgauge.client import (
+    STDERR_TAIL_LINES,
+    MCPClient,
+    ServerStartError,
+    cleanup_connection,
+    connect_http,
+    connect_stdio,
+)
 from agentgauge.constraints import BlindTask, constraint_satisfaction
 from agentgauge.fixer import (
     DEFAULT_MIN_DELTA,
@@ -31,7 +38,14 @@ from agentgauge.fixer import (
     assert_generator_ne_judge,
     run_fixer,
 )
-from agentgauge.harness import DecomposedRate, DiffResult, TrialOutcome, Verdict, diff_from_trials
+from agentgauge.harness import (
+    MIN_TRIALS_PER_ARM,
+    DecomposedRate,
+    DiffResult,
+    TrialOutcome,
+    Verdict,
+    diff_from_trials,
+)
 from agentgauge.linter import LintReport, lint_tool_set
 from agentgauge.provider_config import create_provider, load_provider_config
 from agentgauge.providers import MockProvider, OllamaProvider, Provider, ProviderUnreachableError
@@ -100,11 +114,31 @@ def main(
 # validation behind it. `agentgauge lint` (the deterministic defect linter) is
 # a fast, zero-LLM-cost secondary utility: useful on its own, but it has at
 # most one rule with a validated causal effect on task success (see the
-# per-rule measured-effect table in README.md) -- the harness is what actually
+# per-rule measured-effect table in docs/history/measurement-history.md) -- the harness is what actually
 # measures whether a change helped. `scan`/`fix`/`ci`/`try` below are v1,
 # legacy, not the recommended surface (reports/predictive_validity_study.md
 # found none of v1's 8 LLM-judged axes predict real task success).
 # ─────────────────────────────────────────────────────────────────────────────
+
+
+async def _connect_stdio(target: str) -> tuple[MCPClient, Any]:
+    """Start a stdio server script; a crash on start becomes a short stderr message + exit 2.
+
+    Without this the user saw a ~100-line async traceback ending in `McpError: Connection
+    closed`, which says nothing about WHY the server died -- its own stderr does.
+    """
+    try:
+        # sys.executable so the subprocess inherits the active venv, not system Python.
+        return await connect_stdio(sys.executable, [target])
+    except ServerStartError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        if exc.stderr_tail:
+            indented = "\n".join(f"  | {ln}" for ln in exc.stderr_tail.splitlines())
+            typer.echo(f"Server stderr (last {STDERR_TAIL_LINES} lines max):\n{indented}", err=True)
+        else:
+            typer.echo("The server wrote nothing to stderr.", err=True)
+        typer.echo(f"Run `{Path(sys.executable).name} {target}` directly to reproduce.", err=True)
+        raise typer.Exit(2) from None
 
 
 class CliError(Exception):
@@ -171,7 +205,7 @@ async def _connect(target: str) -> tuple[Any, Any, str | None]:
         client, ctx = await connect_http(target)
         return client, ctx, target
     _check_server_target(target)
-    client, ctx = await connect_stdio(sys.executable, [target])
+    client, ctx = await _connect_stdio(target)
     return client, ctx, None
 
 
@@ -274,11 +308,13 @@ def diff(
             "--trials",
             "-t",
             help=(
-                "Trials per task. Default 1: measured ICC=0.793 means repeat trials on the "
-                "SAME task carry almost no independent information -- more distinct TASKS is "
-                "what buys detection power. At 100 tasks/arm x 1 trial, MDE=0.085 at 80% power "
-                "(reports/v2_2_optimal_allocation.md) -- write ~100 tasks in your --tasks file "
-                "for a reliable regression gate, not more trials per task."
+                "Trials per task. Default 1. Measured with per-trial seeds on 44 tool sets "
+                "(evals/fixtures/recalibration_seedfix/results.md): ICC(1)=0.73 (95% CI "
+                "0.65-0.81), i.e. about three quarters of outcome variance is between tasks, so "
+                "repeat trials of the SAME task add little independent information. More "
+                "distinct TASKS buy detection power, not more trials per task: at 100 tasks/arm "
+                "x 1 trial the simulated MDE is 0.088 at 80% power (sensitivity range 0.077-"
+                "0.100) -- write ~100 tasks or more in your --tasks file."
             ),
         ),
     ] = 1,
@@ -307,7 +343,7 @@ def diff(
     comparison of real task success between two tool-set variants, decomposed
     into selection vs. argument accuracy -- measures whether a change actually
     helped, which `agentgauge lint`'s static rules mostly do not validate on
-    their own (see README.md's per-rule measured-effect table).
+    their own (see docs/history/measurement-history.md for the per-rule measured-effect table).
 
     Exit codes: 0 = IMPROVEMENT, NO_CHANGE, INSUFFICIENT_SENSITIVITY, or CEILING / FLOOR (every
     trial in both arms scored 1.0 / 0.0: no delta is reported, the task set has no headroom or no
@@ -486,11 +522,13 @@ async def _diff_async(
 
     if json_output:
         no_delta = result.verdict in (Verdict.CEILING, Verdict.FLOOR)  # nothing to estimate
+        # An arm with < MIN_TRIALS_PER_ARM trials has a point difference but no interval.
+        no_ci = min(len(before_trials), len(after_trials)) < MIN_TRIALS_PER_ARM
         payload = {
             "verdict": result.verdict.value,
             "delta": None if no_delta else result.delta,
-            "ci_lo": None if no_delta else result.ci_lo,
-            "ci_hi": None if no_delta else result.ci_hi,
+            "ci_lo": None if no_delta or no_ci else result.ci_lo,
+            "ci_hi": None if no_delta or no_ci else result.ci_hi,
             "threshold": result.threshold,
             "message": result.message,
             "before": {
@@ -934,10 +972,11 @@ def eval_cmd(
             "--trials",
             "-t",
             help=(
-                "Trials per task. Default 1: measured ICC=0.793 means repeat trials on the "
-                "SAME task carry almost no independent information (reports/"
-                "v2_variance_structure.md) -- more distinct TASKS, not more trials per task, "
-                "is what buys detection power (reports/v2_2_optimal_allocation.md)."
+                "Trials per task. Default 1. Measured with per-trial seeds on 44 tool sets "
+                "(evals/fixtures/recalibration_seedfix/results.md): ICC(1)=0.73 (95% CI "
+                "0.65-0.81), so repeat trials of the SAME task add little independent "
+                "information -- more distinct TASKS, not more trials per task, is what buys "
+                "detection power."
             ),
         ),
     ] = 1,
@@ -1579,8 +1618,7 @@ async def _scan_async(
         client, ctx = await connect_http(target)
         base_url: str | None = target
     else:
-        # Use sys.executable so the subprocess inherits the active venv, not system Python.
-        client, ctx = await connect_stdio(sys.executable, [target])
+        client, ctx = await _connect_stdio(target)
         base_url = None  # stdio servers have no HTTP base URL; no llms.txt to fetch
 
     try:
@@ -1708,7 +1746,7 @@ async def _fix_async(
     await _preflight_provider(generator)
 
     # Introspect tools by connecting to the server
-    client, ctx = await connect_stdio(sys.executable, [target])
+    client, ctx = await _connect_stdio(target)
     try:
         info = await client.introspect()
         console.print(f"[dim]Found {len(info.tools)} tools[/dim]")
