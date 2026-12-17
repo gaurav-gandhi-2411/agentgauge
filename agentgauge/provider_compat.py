@@ -19,12 +19,17 @@ Documented sources (fetched 2026-10-29):
     "For any mode, the API may reject very large or deeply nested schemas."
 
 Evidence basis for the size advisory (private study, 2026-10-29, n=5 rejections, NOT a
-published limit): Vertex Gemini 2.5 Flash/Pro with function-calling mode ANY rejected 5 of 24
-real MCP server catalogs with HTTP 400. Bisection found no single forbidden keyword (a rejected
-tool became accepted after removing ANY ONE of several unrelated constraints), consistent with
-an aggregate size/complexity limit. Stripping `_VALIDATION_ONLY_KEYWORDS` and dereferencing
-local `$ref` made all 24 accepted. This is a heuristic signal, not a guarantee in either
-direction.
+published limit): Vertex `gemini-3.8-flash` in function-calling mode ANY rejected 5 of 24 real
+MCP server catalogs with HTTP 400; `gemini-3.1-pro-preview`, called on 5 of them, rejected 3
+(reports/provider_compat_validation.md:54). No single keyword explained all five rejections
+(reports/provider_compat_ablation.md; post hoc, `maxItems` alone flips one,
+reports/provider_compat_posthoc.md:46), consistent with an aggregate size/complexity limit. A
+second probe re-sent the same catalogs after the study's pre-registered transform (stripping
+`_VALIDATION_ONLY_KEYWORDS`, inlining local `$ref`) and all 29 of 29 calls were accepted; that
+is the transform as a whole, and no single step was shown causal (`$ref` alone was never run).
+This is a heuristic signal, not a guarantee in either direction: in our validation the ADVISORY
+tier caught 1 of 5 observed rejections (reports/provider_compat_validation.md:71), so the
+absence of a finding does not mean a catalog will be accepted.
 
 Array length limits (`provider_compat_array_length`, INFO, added POST-HOC 2026-10-30 after the
 5 rejections were seen): the Gemini API structured-output page says "Common causes are large
@@ -42,8 +47,9 @@ nullable, required, format, description, properties, items, enum, anyOf, $ref, a
 Remaining attributes are not supported." The Gemini API function-calling page has no such
 list (only "Only a subset of the OpenAPI schema is supported."). The check reports which
 schema keywords outside the Vertex list a catalog uses; it does not claim rejection (an
-unsupported attribute may be ignored) and encodes no threshold. It fired on 71% of real
-catalogs (5/20 precision), so it is OFF by default even under `--provider-compat`, needs
+unsupported attribute may be ignored) and encodes no threshold. It fired on 71.4% (2242/3138)
+of a held, non-random Smithery sample (first-listed servers) and on 20 of the 24 labelled
+catalogs (precision 5/20; post-hoc, in-sample: reports/provider_compat_posthoc.md), so it is OFF by default even under `--provider-compat`, needs
 `--provider-compat-attributes`, and emits ONE summary line per catalog (occurrence count plus
 the top 3 keywords) instead of one finding per attribute.
 
@@ -107,7 +113,8 @@ RECOMMENDED_MAX_TOOLS = 20
 # Documented character set: start with letter/underscore; then a-z A-Z 0-9 _ . -
 _FUNCTION_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-]*$")
 
-# Keywords that, when stripped, made all 24 catalogs in our private study accepted. Note the
+# Keywords stripped (with local `$ref` inlined) in the study's pre-registered transform, after
+# which all 29 re-probe calls were accepted; no single step was shown causal. Note the
 # Vertex docs list `format` as a SUPPORTED attribute; it is kept here only because it was part
 # of the stripped set we tested, so the advisory cannot attribute the effect to it separately.
 _VALIDATION_ONLY_KEYWORDS: tuple[str, ...] = (
@@ -245,8 +252,8 @@ def check_refs(name: str, schema: dict[str, Any]) -> list[Violation]:
     Vertex documents `ref`/`defs` written WITHOUT the `$` ("ref must refer to direct child of
     defs; no external references"), and its attribute list names `$ref`/`$defs`, so the docs
     do not settle whether `$ref` itself is accepted. This therefore says "may need rewriting"
-    and never claims rejection. In our private study a local `$ref` to `#/properties/...` was
-    observed rejected.
+    and never claims rejection. In our private study a rejected catalog contained a local `$ref`
+    outside `$defs`; the effect of `$ref` alone was not tested.
     """
     bad = sorted(
         {
@@ -313,9 +320,9 @@ def check_catalog_size(tools: list[Any]) -> list[Violation]:
                 f"any mode the API may reject very large or deeply nested schemas; no "
                 f"threshold is published, and this note makes no claim that this catalog "
                 f"will be rejected. If a request is rejected with HTTP 400 'invalid "
-                f"argument', then in our observation (5 of 24 real catalogs, private study) "
-                f"stripping these keywords ({', '.join(_VALIDATION_ONLY_KEYWORDS)}) or moving "
-                f"them into descriptions, and inlining $ref, resolved it. "
+                f"argument', then in our private study a transform that stripped these keywords "
+                f"({', '.join(_VALIDATION_ONLY_KEYWORDS)}) and inlined $ref was accepted "
+                f"(not shown causal step by step). "
                 f"See {_GEMINI_DOC_URL} and {_VERTEX_DOC_URL}"
             ),
         )
@@ -424,8 +431,9 @@ def check_unsupported_attributes(tools: list[Any]) -> list[Violation]:
     The Vertex docs state the list (`_SUPPORTED_ATTRIBUTES_QUOTE`) and that the remaining
     attributes are not supported. They do not say what happens to one (ignored vs rejected), and
     in our private study catalogs using several of them were accepted, so this makes no claim
-    that a request will be rejected and encodes no threshold. It was measured to fire on 71% of
-    real catalogs with 5/20 precision, so it is OFF unless the caller opts in
+    that a request will be rejected and encodes no threshold. It fired on 71.4% (2242/3138) of a
+    held, non-random Smithery sample and on 20 of the 24 labelled catalogs with precision 5/20
+    (post-hoc, in-sample: reports/provider_compat_posthoc.md), so it is OFF unless the caller opts in
     (`lint_provider_compat(..., include_attributes=True)`), and it reports one line: the number
     of out-of-list keyword occurrences (schema nodes) and the top `TOP_UNSUPPORTED_SHOWN`
     keywords by count, ties broken alphabetically (deterministic). No out-of-list keyword, no

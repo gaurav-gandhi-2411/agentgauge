@@ -181,24 +181,33 @@ does not change any existing rule's output.
 | `provider_compat_ref` | ADVISORY | Vertex: "`ref` must refer to direct child of `defs`; no external references." The docs write `ref`/`defs` without `$` and also list `$ref`/`$defs` as supported attributes, so the finding says "may need rewriting", not "rejected" |
 | `provider_compat_schema_size` | INFO | Gemini: "For any mode, the API may reject very large or deeply nested schemas." No threshold is published |
 | `provider_compat_array_length` | INFO | Added post-hoc (2026-10-30). Gemini API structured-output page: "Common causes are large maxItems limits (especially on nested arrays)"; Vertex structured-output page lists "long array length limits". Both describe response schemas, not function declarations, and publish no number, so it fires on presence of any `maxItems` and claims nothing about rejection. Caveats: `maxItems` was picked from the documented contributors because the bisection had already implicated it (selection-biased precision), and it adds no coverage beyond `provider_compat_schema_size` (`any_finding` unchanged); see `reports/provider_compat_posthoc.md` |
-| `provider_compat_unsupported_attribute` | INFO, needs `--provider-compat-attributes` | Added post-hoc (2026-10-30). **Off by default, even under `--provider-compat`** (it fired on 71% of real catalogs at 5/20 precision, so it is opt-in on its own flag, which requires `--provider-compat`). ONE summary line per catalog: the count of out-of-list keyword occurrences and the top 3 keywords with counts (ties alphabetical). Vertex function calling: "We support the following attributes: type, nullable, required, format, description, properties, items, enum, anyOf, $ref, and $defs. Remaining attributes are not supported." It claims nothing about rejection (unsupported attributes may be ignored) and encodes no threshold. The Gemini API page gives no such list, only "Only a subset of the OpenAPI schema is supported." |
+| `provider_compat_unsupported_attribute` | INFO, needs `--provider-compat-attributes` | Added post-hoc (2026-10-30). **Off by default, even under `--provider-compat`** (it fired on 71.4% (2242/3138) of a held, non-random Smithery sample (the first-listed servers) and on 20 of the 24 labelled catalogs, with precision 5/20 (post-hoc, in-sample; `reports/provider_compat_posthoc.md`), so it is opt-in on its own flag, which requires `--provider-compat`). ONE summary line per catalog: the count of out-of-list keyword occurrences and the top 3 keywords with counts (ties alphabetical). Vertex function calling: "We support the following attributes: type, nullable, required, format, description, properties, items, enum, anyOf, $ref, and $defs. Remaining attributes are not supported." It claims nothing about rejection (unsupported attributes may be ignored) and encodes no threshold. The Gemini API page gives no such list, only "Only a subset of the OpenAPI schema is supported." |
 | `provider_compat_tool_count` | INFO | Vertex: "ideally keeping the active set to a maximum of 10-20" (fires above 20) |
 
 Sources: <https://docs.cloud.google.com/vertex-ai/generative-ai/docs/multimodal/function-calling>
 and <https://ai.google.dev/gemini-api/docs/function-calling>.
 
 **Evidence behind the size note, and its limits.** In a private study (2026-10-29), Vertex
-Gemini 2.5 Flash/Pro with function-calling mode ANY rejected 5 of 24 real MCP server catalogs
-with HTTP 400. Bisection found no single forbidden keyword - a rejected tool became accepted
-after removing any one of several unrelated constraints - which is consistent with an aggregate
-size/complexity limit. Stripping `minItems`, `maxItems`, `minLength`, `maxLength`, `minimum`,
-`maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minProperties`, `maxProperties`, `pattern`,
-`format`, `examples`, `$schema` and dereferencing local `$ref` made all 24 accepted. With n=5
+`gemini-3.8-flash` in function-calling mode ANY rejected 5 of 24 real MCP server catalogs with
+HTTP 400; `gemini-3.1-pro-preview`, called on 5 of them, rejected 3
+(`reports/provider_compat_validation.md`, line 54). Bisection
+(`reports/provider_compat_ablation.md`) found no single keyword that explained all five
+rejections (post hoc, `maxItems` alone flips one of them:
+`reports/provider_compat_posthoc.md`, line 46), which is consistent with an aggregate
+size/complexity limit. A second probe re-sent the same catalogs after the study's pre-registered
+transform (stripping `minItems`, `maxItems`, `minLength`, `maxLength`, `minimum`, `maximum`,
+`exclusiveMinimum`, `exclusiveMaximum`, `minProperties`, `maxProperties`, `pattern`, `format`,
+`examples`, `$schema`, and inlining local `$ref`) and all 29 of 29 calls were accepted
+(`reports/provider_compat_validation.md`, line 54). That is the transform as a whole: no single
+step of it was shown causal (removing or inlining `$ref` alone was never run). With n=5
 rejections this is a heuristic: the note reports measured counts (properties and validation-only
 keywords) and states that, IF a request is rejected with HTTP 400 "invalid argument",
-stripping them (or moving them into descriptions) and inlining refs resolved it in our
-observation. It does not say a catalog is at risk, claims no threshold, and a catalog without
-the note can still be rejected. (Vertex lists `format` as a supported attribute; it is in
+the study's transform (stripping them and inlining refs) was accepted in our
+private study, not shown causal step by step. It does not say a catalog is at risk, claims no threshold, and a catalog without
+the note can still be rejected. These findings are informational: in our validation the ADVISORY
+tier (`any_violation`) caught 1 of 5 observed rejections
+(`reports/provider_compat_validation.md`, line 71), so the absence of a finding does not mean a
+catalog will be accepted. (Vertex lists `format` as a supported attribute; it is in
 the stripped set only because that is what was tested.) It is specific to Gemini/Vertex and says
 nothing about other providers.
 
