@@ -123,7 +123,7 @@ jobs:
           set -eu
           test "$OUTCOME" = "failure" || { echo "outcome was '$OUTCOME'"; exit 1; }
           grep -q "agentgauge diff: FAIL" "$SUMMARY"
-          grep -q "replay-after is stale" "$SUMMARY" || { cat "$SUMMARY"; exit 1; }
+          grep -q "replay-after is stale" "$SUMMARY" || { sed "s/^/summary: /" "$SUMMARY"; exit 1; }
 
       - name: allow-stale-replay downgrades it to a warning
         id: allowed
@@ -163,7 +163,7 @@ jobs:
         run: |
           set -eu
           test "$OUTCOME" = "failure" || { echo "outcome was '$OUTCOME'"; exit 1; }
-          grep -q 'Verdict | `regression`' "$SUMMARY" || { cat "$SUMMARY"; exit 1; }
+          grep -q 'Verdict | `regression`' "$SUMMARY" || { sed "s/^/summary: /" "$SUMMARY"; exit 1; }
           grep -q "agentgauge diff: FAIL" "$SUMMARY"
 
       - name: Same regression with fail-on none must pass and report it
