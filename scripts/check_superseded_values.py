@@ -55,10 +55,10 @@ Three independent checks, run every time:
    85a): naming what ISN'T checked is part of the check.
 
 Usage: python scripts/check_superseded_values.py
-Exit 0 if nothing found, 1 if any candidate leak or mismatch is found (does
-not fail CI by default -- not wired into ci.yml, this is a manual/pre-
-submission check, matching this repo's own "no automated price-scraping"
-style precedent of trusting a human to look, not a bot).
+Exit 0 if nothing found, 1 if any candidate leak, mismatch, or stale
+allowlist entry is found. Runs as a step of the `hygiene` job in ci.yml.
+Reviewed legitimate occurrences live in ALLOWLIST (file + value + line
+fragment + justification); an entry matching nothing fails the check.
 """
 
 import difflib
@@ -165,6 +165,114 @@ def check_restatement_leaks(
                 if re.search(re.escape(value), line):
                     leaks.append((value, str(target_path.relative_to(ROOT)), lineno, line.strip()))
     return leaks
+
+
+# Reviewed occurrences of a flagged value that are NOT stale claims. Each entry
+# is matched by file + value + a distinguishing text fragment of the line (never
+# a line number, which drifts) and must carry a justification. An entry that
+# matches no current leak fails the check, so the list cannot silently rot.
+ALLOWLIST: list[dict[str, str]] = [
+    {
+        "file": "docs/paper2/main.tex",
+        "value": "58.33%",
+        "fragment": "superseded by SS0.3's terminal 58.33% figure",
+        "why": "PROV comment citing 58.33% as the CURRENT corrected value "
+        "(reports/v0_5_mde_discrepancy.md:175); 'superseded' refers to the 100%/75.00% figures.",
+    },
+    {
+        "file": "docs/paper2/main.tex",
+        "value": "58.33%",
+        "fragment": "see SS0.3/SS6.2 for the terminal 58.33% figure",
+        "why": "PROV comment pointing at the current corrected value "
+        "(reports/v0_5_mde_discrepancy.md:175).",
+    },
+    {
+        "file": "docs/paper2/main.tex",
+        "value": "13.3",
+        "fragment": "($-13.3$pp, CI $[-40.8,+14.1]$)",
+        "why": "llama3.1:8b corrected effect, verified in reports/v2_3_task1_advisory_audit.md:112; "
+        "a different quantity than the erroneous '-13.3 to -40.0pp' range.",
+    },
+    {
+        "file": "docs/paper2/main.tex",
+        "value": "13.3",
+        "fragment": "at $-13.3$pp to $-28.9$pp (gemma2:9b",
+        "why": "The corrected range -13.3 to -28.9pp, "
+        "reports/v0_4_0_effect_size_reconciliation.md:64.",
+    },
+    {
+        "file": "docs/paper2/main.tex",
+        "value": "13.3",
+        "fragment": "qwen2.5:7b $-13.3$pp, $n=45$/model)",
+        "why": "qwen2.5:7b per-model -13.3pp, verified/re-measured "
+        "(reports/v0_4_0_effect_size_reconciliation.md:62,16).",
+    },
+    {
+        "file": "docs/paper2/main.tex",
+        "value": "13.3",
+        "fragment": "corrected replacement for an earlier, erroneous",
+        "why": "Erratum note that names the superseded range as superseded.",
+    },
+    {
+        "file": "docs/paper2/main.tex",
+        "value": "13.3",
+        "fragment": "original 13.3--28.9pp band",
+        "why": "Lower bound of the corrected -13.3 to -28.9pp range "
+        "(reports/v0_4_0_effect_size_reconciliation.md:64), not the erroneous -40.0 range.",
+    },
+    {
+        "file": "docs/paper2/SUBMISSION.md",
+        "value": "58.33%",
+        "fragment": "corrected to 58.33%",
+        "why": "58.33% is the corrected current value (reports/v0_5_mde_discrepancy.md:190).",
+    },
+    {
+        "file": "docs/paper2/README.md",
+        "value": "13.3",
+        "fragment": '"-13.3 to -28.9 pp type_enum_contradiction"',
+        "why": "Quotes the paper's claim in order to audit it; the range is the verified one "
+        "(reports/v0_4_0_effect_size_reconciliation.md:64).",
+    },
+    {
+        "file": "docs/paper2/README.md",
+        "value": "13.3",
+        "fragment": "(-13.3 pp, CI [-40.8, +14.1])",
+        "why": "llama3.1:8b corrected effect (reports/v2_3_task1_advisory_audit.md:112).",
+    },
+    {
+        "file": "README.md",
+        "value": "13.3",
+        "fragment": "| llama3.1:8b | -33.3 pp |",
+        "why": "Coincidental: upper CI bound -13.3 of a different quantity "
+        "(evals/fixtures/type_enum_contradiction_clustered.json:68-69).",
+    },
+]
+
+
+def apply_allowlist(
+    leaks: list[tuple[str, str, int, str]],
+    allowlist: list[dict[str, str]],
+) -> tuple[list[tuple[str, str, int, str]], list[dict[str, str]]]:
+    """Return (leaks not covered by the allowlist, allowlist entries matching nothing)."""
+    used = [False] * len(allowlist)
+    remaining = []
+    for leak in leaks:
+        value, file, _lineno, line = leak
+        posix = Path(file).as_posix()
+        hit = False
+        for i, entry in enumerate(allowlist):
+            if (
+                entry["file"] == posix
+                and entry["value"] == value
+                and entry["fragment"] in line
+                and entry.get("why", "").strip()
+            ):
+                used[i] = True
+                hit = True
+        if not hit:
+            remaining.append(leak)
+    stale = [e for e, u in zip(allowlist, used, strict=True) if not u]
+    return remaining, stale
 
 
 def _strip_latex(text: str) -> str:
@@ -392,8 +500,14 @@ def main() -> int:
     for value, sites in sorted(flagged.items()):
         print(f"      {value}  (flagged at {len(sites)} site(s), e.g. {sites[0][0]}:{sites[0][1]})")
 
-    leaks = check_restatement_leaks(flagged)
+    leaks, stale_entries = apply_allowlist(check_restatement_leaks(flagged), ALLOWLIST)
     print()
+    for entry in stale_entries:
+        exit_code = 1
+        print(
+            f"STALE ALLOWLIST ENTRY (matches nothing, remove or fix it): "
+            f"{entry['file']} [{entry['value']}] {entry['fragment']!r}"
+        )
     if leaks:
         exit_code = 1
         print(
@@ -404,7 +518,10 @@ def main() -> int:
         for value, file, lineno, line in leaks:
             print(f"  [{value}] {file}:{lineno}: {line}")
     else:
-        print("No flagged value found in any restatement-risk file. Clean.")
+        print(
+            "No un-allowlisted flagged value found in any restatement-risk file. Clean "
+            f"({len(ALLOWLIST)} reviewed allowlist entries)."
+        )
 
     # --- Check 2: verbatim-abstract-copy diff ---
     print()
