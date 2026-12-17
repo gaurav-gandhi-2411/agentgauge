@@ -261,7 +261,9 @@ def apply_allowlist(
     remaining = []
     for leak in leaks:
         value, file, _lineno, line = leak
-        posix = Path(file).as_posix()
+        # Normalise either separator: Path.as_posix() leaves "\" alone on POSIX, so a
+        # Windows-style path would never match an entry when the check runs on Linux CI.
+        posix = file.replace("\\", "/")
         hit = False
         for i, entry in enumerate(allowlist):
             if (
