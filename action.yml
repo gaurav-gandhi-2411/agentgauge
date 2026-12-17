@@ -130,7 +130,9 @@ runs:
         # without tripping -e; summarize.py then decides pass/fail and its status is the step's.
         code=0
         "$AG_BIN/agentgauge" "${args[@]}" > "$out/diff.json" 2> "$out/stderr.txt" || code=$?
-        cat "$out/stderr.txt" >&2
+        # The runner executes any log line starting with `::` as a workflow command, and stderr can
+        # quote replay- or server-derived text, so prefix every line instead of echoing it raw.
+        sed 's/^/agentgauge stderr: /' "$out/stderr.txt" >&2
         # Besides $GITHUB_STEP_SUMMARY the summary is kept at $RUNNER_TEMP/agentgauge-action/
         # summary.md: a failed composite step exposes no outputs, so this file is how a later step
         # (or the self-test) can still read why it failed.
