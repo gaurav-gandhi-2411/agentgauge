@@ -1,3 +1,6 @@
 # Raw trial rows and results are referenced by sha256 in MANIFEST.json/results.json: store bytes as-is
 # (no autocrlf normalisation) so the hashes hold on every platform.
 evals/fixtures/recalibration_seedfix/* -text
+# Inputs of scripts/type_enum_clustered_ci.py, whose output records their sha256: same reason.
+evals/fixtures/v2_2_causal_chain_multimodel.json -text
+evals/fixtures/v2_4_blocking_remeasurement.json -text
