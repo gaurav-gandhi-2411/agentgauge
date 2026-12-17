@@ -12,6 +12,10 @@ re-measured here; their provenance is in `reports/` at each tag.
 
 ## [Unreleased]
 
+Branch `fix/integrity-hygiene` (not yet merged) changes the package, `pyproject.toml` and the README;
+the entries below it are the commits already on `main` since 0.5.3 (documentation, CI and
+dependency-lockfile updates only).
+
 ### Changed on `feat/diff-save-trials`
 
 - **Replay files can now be written and checked.** New `agentgauge.replay` module (public
