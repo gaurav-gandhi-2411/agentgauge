@@ -148,7 +148,8 @@ class TestVerdictMapping:
         b = _write(tmp_path / "n1_b.json", _arm(1, 1))
         a = _write(tmp_path / "n1_a.json", _arm(1, 0))
         extra = (
-            "assert result.verdict == 'insufficient_sensitivity' and result.ci_lo <= result.ci_hi"
+            "assert result.verdict == 'insufficient_sensitivity'\n"
+            "    assert result.ci_lo == result.ci_hi == result.delta"
         )
         src = _body(b, a, extra=extra)
         r = _run(pytester, src)
@@ -401,7 +402,8 @@ def test_defaults(pytestconfig):
         code = (
             "import sys, agentgauge.pytest_plugin; "
             "bad = [m for m in ('numpy', 'mcp', 'agentgauge.harness', 'agentgauge.client', "
-            "'agentgauge.audit') if m in sys.modules]; "
+            "'agentgauge.audit', 'agentgauge.cli', 'agentgauge.replay', 'httpx', 'rich', "
+            "'typer') if m in sys.modules]; "
             "print(bad); sys.exit(1 if bad else 0)"
         )
         proc = subprocess.run(  # noqa: S603 - fixed argv, our own interpreter
