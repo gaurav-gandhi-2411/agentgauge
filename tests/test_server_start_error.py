@@ -99,10 +99,12 @@ class TestCliCrashOutput:
         assert "Traceback" not in out
 
     def test_missing_script_is_one_line_error_not_a_traceback(self, tmp_path: Path) -> None:
+        # A missing path is now caught up-front by main's `_check_server_target` (before any
+        # subprocess is spawned), so it never reaches the start-failure path.
         result = self._run(tmp_path, None)
         out = result.output  # type: ignore[attr-defined]
         assert result.exit_code == 2, out  # type: ignore[attr-defined]
-        assert out.splitlines()[0].startswith("Error: server failed to start:")
+        assert out.splitlines()[0].startswith("Error: server script not found:")
         assert "nope.py" in out
         assert "McpError" not in out
         assert "Traceback" not in out
