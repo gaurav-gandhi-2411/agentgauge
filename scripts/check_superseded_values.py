@@ -190,22 +190,23 @@ ALLOWLIST: list[dict[str, str]] = [
         "file": "docs/paper2/main.tex",
         "value": "13.3",
         "fragment": "($-13.3$pp, CI $[-40.8,+14.1]$)",
-        "why": "llama3.1:8b corrected effect, verified in reports/v2_3_task1_advisory_audit.md:112; "
-        "a different quantity than the erroneous '-13.3 to -40.0pp' range.",
+        "why": "llama3.1:8b corrected effect, verified in "
+        "reports/v2_3_task1_advisory_audit.md:112; a different quantity than the erroneous '-13.3 to -40.0pp' range.",
     },
     {
         "file": "docs/paper2/main.tex",
         "value": "13.3",
         "fragment": "at $-13.3$pp to $-28.9$pp (gemma2:9b",
-        "why": "The corrected range -13.3 to -28.9pp, "
-        "reports/v0_4_0_effect_size_reconciliation.md:64.",
+        "why": "KNOWN-STALE, disclosed: docs/paper2 is a superseded draft left uncorrected "
+        "(docs/paper2/README.md:3-5), which lists this pooled range as false (README.md:38-41); "
+        "current figures: evals/fixtures/type_enum_contradiction_clustered.json.",
     },
     {
         "file": "docs/paper2/main.tex",
         "value": "13.3",
         "fragment": "qwen2.5:7b $-13.3$pp, $n=45$/model)",
-        "why": "qwen2.5:7b per-model -13.3pp, verified/re-measured "
-        "(reports/v0_4_0_effect_size_reconciliation.md:62,16).",
+        "why": "KNOWN-STALE, disclosed: the pooled n=45 qwen2.5:7b figure behind the withdrawn "
+        "range; docs/paper2 is a superseded draft (docs/paper2/README.md:3-5, 38-41).",
     },
     {
         "file": "docs/paper2/main.tex",
@@ -217,8 +218,9 @@ ALLOWLIST: list[dict[str, str]] = [
         "file": "docs/paper2/main.tex",
         "value": "13.3",
         "fragment": "original 13.3--28.9pp band",
-        "why": "Lower bound of the corrected -13.3 to -28.9pp range "
-        "(reports/v0_4_0_effect_size_reconciliation.md:64), not the erroneous -40.0 range.",
+        "why": "Injected-effect design band of the attribution benchmark "
+        "(reports/v0_5_mde_discrepancy.md:145), derived from the since-withdrawn pooled range; "
+        "docs/paper2 is a superseded draft (docs/paper2/README.md:3-5).",
     },
     {
         "file": "docs/paper2/SUBMISSION.md",
@@ -230,8 +232,8 @@ ALLOWLIST: list[dict[str, str]] = [
         "file": "docs/paper2/README.md",
         "value": "13.3",
         "fragment": '"-13.3 to -28.9 pp type_enum_contradiction"',
-        "why": "Quotes the paper's claim in order to audit it; the range is the verified one "
-        "(reports/v0_4_0_effect_size_reconciliation.md:64).",
+        "why": "Quotes the paper's pooled-range claim in order to refute it (the list of known "
+        "false claims); see evals/fixtures/type_enum_contradiction_clustered.json.",
     },
     {
         "file": "docs/paper2/README.md",
