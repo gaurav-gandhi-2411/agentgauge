@@ -191,7 +191,8 @@ ALLOWLIST: list[dict[str, str]] = [
         "value": "13.3",
         "fragment": "($-13.3$pp, CI $[-40.8,+14.1]$)",
         "why": "llama3.1:8b corrected effect, verified in "
-        "reports/v2_3_task1_advisory_audit.md:112; a different quantity than the erroneous '-13.3 to -40.0pp' range.",
+        "reports/v2_3_task1_advisory_audit.md:112; "
+        "a different quantity than the erroneous '-13.3 to -40.0pp' range.",
     },
     {
         "file": "docs/paper2/main.tex",
