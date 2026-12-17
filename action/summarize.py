@@ -130,13 +130,23 @@ def _fmt(value: Any, digits: int = 3, signed: bool = False) -> str:
     return str(value)
 
 
+def _md_inline(value: Any) -> str:
+    """Make an untrusted value safe inside a Markdown table cell: one line, no bare pipes/backticks.
+
+    Replay files are committed by the PR author, so provenance strings are attacker-controlled
+    text; a newline or `|` would otherwise end the row or add columns in the job summary.
+    """
+    return " ".join(str(value).split()).replace("|", "\\|").replace("`", "'")
+
+
 def _provenance_cell(info: dict[str, Any]) -> str:
     prov = info["provenance"]
     if prov is None:
         return "no provenance (legacy file)"
     return (
-        f"model `{prov.get('model')}`, seed {prov.get('seed')}, "
-        f"agentgauge {prov.get('agentgauge_version')}, recorded {prov.get('created_utc')}"
+        f"model `{_md_inline(prov.get('model'))}`, seed {_md_inline(prov.get('seed'))}, "
+        f"agentgauge {_md_inline(prov.get('agentgauge_version'))}, "
+        f"recorded {_md_inline(prov.get('created_utc'))}"
     )
 
 
@@ -176,7 +186,7 @@ def render_summary(
             f"| Recorded (before) | {_provenance_cell(before)} |",
             f"| Recorded (after) | {_provenance_cell(after)} |",
             "",
-            f"> {data.get('message', '')}",
+            f"> {_md_inline(data.get('message', ''))}",
             "",
         ]
     out.append(f"**Result:** {decision.reason}.")

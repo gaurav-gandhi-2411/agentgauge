@@ -250,3 +250,19 @@ def test_main_writes_summary_file_even_on_failure(
     text = out.read_text(encoding="utf-8")
     assert "agentgauge diff: FAIL" in text
     assert "replay-after is stale" in text
+
+
+def test_untrusted_text_cannot_break_the_summary_table(tmp_path: Path) -> None:
+    hostile = "evil`|x\n| injected | row |"
+    path = tmp_path / "b.json"
+    path.write_text(
+        json.dumps({"format": "agentgauge-replay", "model": hostile, "seed": 42, "trials": []}),
+        encoding="utf-8",
+    )
+    data = _diff("regression", message="line one\n| a | b |\nline three")
+    d = S.decide(1, data, None, S.parse_fail_on(""))
+    md = S.render_summary(d, data, S.read_replay_info(path), S.read_replay_info(None), "", 1)
+    lines = md.splitlines()
+    assert not any(ln.startswith("| injected") or ln.startswith("| a |") for ln in lines)
+    assert len([ln for ln in lines if ln.startswith("| Recorded (before)")]) == 1
+    assert len([ln for ln in lines if ln.startswith(">")]) == 1
