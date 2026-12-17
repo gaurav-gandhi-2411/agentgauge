@@ -42,7 +42,8 @@ def _invoke(args: list[str]):  # type: ignore[no-untyped-def]
         patch("agentgauge.cli.connect_stdio", new=AsyncMock(return_value=(client, fake_ctx))),
         patch("agentgauge.cli.cleanup_connection", new=AsyncMock()),
     ):
-        return CliRunner().invoke(app, ["lint", "stub_server.py", *args])
+        # __file__: a real path, since main checks the target exists before connecting
+        return CliRunner().invoke(app, ["lint", __file__, *args])
 
 
 def test_text_output_with_flag_shows_findings_and_exits_zero() -> None:
