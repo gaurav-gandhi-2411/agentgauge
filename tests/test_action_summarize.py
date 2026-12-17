@@ -266,3 +266,27 @@ def test_untrusted_text_cannot_break_the_summary_table(tmp_path: Path) -> None:
     assert not any(ln.startswith("| injected") or ln.startswith("| a |") for ln in lines)
     assert len([ln for ln in lines if ln.startswith("| Recorded (before)")]) == 1
     assert len([ln for ln in lines if ln.startswith(">")]) == 1
+
+
+def test_cli_error_text_cannot_close_the_code_fence() -> None:
+    d = S.decide(2, None, "agentgauge printed no JSON output", S.parse_fail_on(""))
+    stderr = "Error: server script not found: a```b.py\n```\n## injected heading\n"
+    md = S.render_summary(d, None, S.read_replay_info(None), S.read_replay_info(None), stderr, 2)
+    body = md.split("### agentgauge said", 1)[1]
+    fences = [ln for ln in body.splitlines() if "```" in ln]
+    assert fences == ["```text", "```"]  # only our own opening and closing fence
+
+
+def test_workflow_command_messages_are_escaped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    f, err = tmp_path / "diff.json", tmp_path / "err.txt"
+    f.write_text("", encoding="utf-8")
+    err.write_text("Warning: 100% stale\nError: bad 50% path\n", encoding="utf-8")
+    assert S.main(["--diff-json", str(f), "--stderr", str(err), "--exit-code", "2"]) == 1
+    out = capsys.readouterr().out
+    assert "::warning title=agentgauge::Warning: 100%25 stale" in out
+    assert "Error: bad 50%25 path" in out
+    assert all(ln.startswith(("::", "agentgauge:")) for ln in out.splitlines())

@@ -139,6 +139,16 @@ def _md_inline(value: Any) -> str:
     return " ".join(str(value).split()).replace("|", "\\|").replace("`", "'")
 
 
+def _fence_line(line: str) -> str:
+    """A stderr line placed inside a ``` fence: a backtick run of 3+ would close the fence early."""
+    return line.replace("```", "'''")
+
+
+def _command_data(value: Any) -> str:
+    """Escape a workflow-command message as GitHub documents (%, CR, LF), so it stays one command."""
+    return str(value).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
 def _provenance_cell(info: dict[str, Any]) -> str:
     prov = info["provenance"]
     if prov is None:
@@ -197,7 +207,8 @@ def render_summary(
     if decision.failed and (exit_code != 0 or data is None):
         errs = _error_lines(stderr_text)
         if errs:
-            out += ["### agentgauge said", "", "```text", *errs[:20], "```", ""]
+            fenced = [_fence_line(e) for e in errs[:20]]
+            out += ["### agentgauge said", "", "```text", *fenced, "```", ""]
     return "\n".join(out)
 
 
@@ -248,7 +259,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         fail_on = parse_fail_on(ns.fail_on)
     except ActionInputError as exc:
-        print(f"::error title=agentgauge::{exc}")
+        print(f"::error title=agentgauge::{_command_data(exc)}")
         return 1
 
     data: dict[str, Any] | None = None
@@ -276,11 +287,11 @@ def main(argv: list[str] | None = None) -> int:
         "".join(f"{k}={v}\n" for k, v in output_values(data, ns.exit_code).items()),
     )
     for w in _warnings(stderr_text):
-        print(f"::warning title=agentgauge::{w}")
+        print(f"::warning title=agentgauge::{_command_data(w)}")
     if decision.failed:
         errs = _error_lines(stderr_text)
         detail = f" -- {errs[0]}" if errs and ns.exit_code != 0 else ""
-        print(f"::error title=agentgauge::{decision.reason}{detail}")
+        print(f"::error title=agentgauge::{_command_data(f'{decision.reason}{detail}')}")
         return 1
     print(f"agentgauge: {decision.reason}")
     return 0
