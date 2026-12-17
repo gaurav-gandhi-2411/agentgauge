@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from mcp.types import Tool
@@ -10,6 +11,9 @@ from typer.testing import CliRunner
 
 from agentgauge.cli import app
 from agentgauge.client import MCPClient, ServerInfo
+
+# Typer's usage-error panel is coloured when the CI runner forces colour (seen on Python 3.13).
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 LONG_NAME = "a" * 65  # one over the documented 64-character Vertex limit
 
@@ -49,11 +53,11 @@ def _invoke(args: list[str]):  # type: ignore[no-untyped-def]
 def test_text_output_with_flag_shows_findings_and_exits_zero() -> None:
     result = _invoke(["--provider-compat", "--show-info"])
     assert result.exit_code == 0, result.output  # advisory/info never fail CI
-    # The existing text printer renders "[check]" as Rich markup, which swallows the check id,
-    # so assert on tier headers and message text; check ids are asserted on the --json path.
-    assert "1 ADVISORY violation(s)" in result.output
-    assert LONG_NAME in result.output
-    assert "INFO-severity hint(s)" in result.output
+    out = _ANSI.sub("", result.output)
+    assert "1 ADVISORY violation(s)" in out
+    assert LONG_NAME in out
+    assert "INFO-severity hint(s)" in out
+    assert "[provider_compat_tool_name]" in out  # check ids are printed since #143
 
 
 def test_json_output_with_flag_has_severities_and_not_flagged() -> None:
@@ -104,10 +108,11 @@ def test_attribute_summary_on_via_flag_is_one_line_in_json() -> None:
 def test_attribute_summary_text_output_exits_zero() -> None:
     result = _invoke([*BOTH_FLAGS, "--show-info"])
     assert result.exit_code == 0, result.output
-    assert "outside the list the Vertex docs give as supported" in " ".join(result.output.split())
+    out = " ".join(_ANSI.sub("", result.output).split())
+    assert "outside the list the Vertex docs give as supported" in out
 
 
 def test_attribute_flag_without_provider_compat_is_a_usage_error() -> None:
     result = _invoke(["--provider-compat-attributes"])
     assert result.exit_code == 2
-    assert "requires --provider-compat" in " ".join(result.output.split())
+    assert "requires --provider-compat" in " ".join(_ANSI.sub("", result.output).split())
