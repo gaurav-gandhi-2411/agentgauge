@@ -4,8 +4,6 @@ name: action-selftest
 # using only committed replay files: no model, no GPU, no secrets.
 
 on:
-  push:
-    branches: [feat/github-action]
   pull_request:
     paths:
       - action.yml
