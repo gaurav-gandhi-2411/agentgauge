@@ -140,6 +140,22 @@ class TestVerdictMapping:
         )
         _run(pytester, _body(*pairs["improvement"], extra=extra)).assert_outcomes(passed=1)
 
+    def test_one_trial_per_arm_is_inconclusive_not_a_crash_or_a_pass(
+        self, pytester: pytest.Pytester, tmp_path: Path
+    ) -> None:
+        # MIN_TRIALS_PER_ARM (#138): n=1 per arm gives insufficient_sensitivity with a degenerate
+        # point CI; it must map through the inconclusive option like any other such verdict.
+        b = _write(tmp_path / "n1_b.json", _arm(1, 1))
+        a = _write(tmp_path / "n1_a.json", _arm(1, 0))
+        extra = (
+            "assert result.verdict == 'insufficient_sensitivity' and result.ci_lo <= result.ci_hi"
+        )
+        src = _body(b, a, extra=extra)
+        r = _run(pytester, src)
+        r.assert_outcomes(skipped=1)
+        r.stdout.fnmatch_lines(["*SKIPPED*insufficient_sensitivity*"])
+        _run(pytester, src, "--agentgauge-inconclusive=fail").assert_outcomes(failed=1)
+
 
 class TestBrokenMeasurementNeverSkips:
     def test_blocking_audit_finding_fails(self, pytester: pytest.Pytester, tmp_path: Path) -> None:
@@ -176,6 +192,25 @@ class TestBrokenMeasurementNeverSkips:
             v1.append(str(out))
         kw = f", before_server={str(tmp_path / 'missing.py')!r}, after_server={BEFORE_SERVER!r}"
         r = _run(pytester, _body(*v1, call_kwargs=kw))
+        r.assert_outcomes(failed=1)
+        r.stdout.fnmatch_lines(["*cannot introspect before server*"])
+
+    def test_crashing_server_fails_with_the_one_line_cause_not_a_skip(
+        self, pytester: pytest.Pytester, pairs: Any, tmp_path: Path
+    ) -> None:
+        # A server script that dies on startup (the #139 shape): a failure, never a skip.
+        crash = tmp_path / "crash_server.py"
+        crash.write_text("raise SystemExit(3)\n", encoding="utf-8")
+        b, a = pairs["improvement"]
+        v1 = []
+        for src, name in ((b, "b"), (a, "a")):
+            out = tmp_path / f"c_{name}.json"
+            trials = [TrialOutcome.from_dict(d) for d in json.loads(Path(src).read_text())]
+            save_replay(out, trials, model="m", seed=42, trials_per_task=1, target="s.py",
+                        tools_sha="0" * 64, tasks_sha=None)  # fmt: skip
+            v1.append(str(out))
+        kw = f", before_server={str(crash)!r}, after_server={str(crash)!r}"
+        r = _run(pytester, _body(*v1, call_kwargs=kw), "--agentgauge-inconclusive=skip")
         r.assert_outcomes(failed=1)
         r.stdout.fnmatch_lines(["*cannot introspect before server*"])
 
