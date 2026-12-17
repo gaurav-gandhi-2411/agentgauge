@@ -25,11 +25,8 @@ Checks (every finding is ADVISORY; none changes a score or an exit code):
       properties at all (nothing in the task can be matched to it). Prospectively validated
       (pre-registered, 20 held-out servers, 2,792 tasks): precision 0.989 [0.950, 1.000] but
       recall only 0.121 [0.020, 0.256], and it flagged on just 5 of the 20 servers (see
-      reports/task_specification_prospective.json). High precision, low recall, narrow breadth:
+      reports/task_specification_prospective.json lines 14-15 and 17-18). High precision, low recall, narrow breadth:
       all flags came from those 5 servers, so generalisation beyond them is not established.
-  task_spec_near_duplicate_name
-      Another tool in the same catalog has a name whose similarity to the target is at least
-      `agentgauge.scorer._COLLISION_THRESHOLD` (the threshold `check_name_collisions` uses).
   task_spec_near_duplicate_description
       Another tool's description has token-set Jaccard overlap with the target's of at least
       `DESCRIPTION_OVERLAP_THRESHOLD` (0.5), both descriptions having at least
@@ -49,12 +46,11 @@ from typing import Any
 
 from agentgauge.audit import _QUOTED, _required_params, _task_literals
 from agentgauge.constraints import BlindTask
-from agentgauge.linter import Severity, Violation, check_name_collisions
+from agentgauge.linter import Severity, Violation
 
 CHECK_UNSTATED = "task_spec_unstated_required_arg"
 CHECK_FREE_TEXT = "task_spec_free_text_required_arg"
 CHECK_WRAPPER = "task_spec_wrapper_object_arg"
-CHECK_NAME_DUP = "task_spec_near_duplicate_name"
 CHECK_DESC_DUP = "task_spec_near_duplicate_description"
 CHECK_UNKNOWN_TOOL = "task_spec_unknown_target_tool"
 
@@ -62,8 +58,16 @@ ALL_FINDING_CHECKS: tuple[str, ...] = (
     CHECK_UNSTATED,
     CHECK_FREE_TEXT,
     CHECK_WRAPPER,
-    CHECK_NAME_DUP,
     CHECK_DESC_DUP,
+)
+
+# Measured performance of CHECK_WRAPPER, shown with every finding of it. Numbers are copied from
+# reports/task_specification_prospective.json (lines 14-15 precision/recall, 17-18 servers) and
+# reports/task_specification_validation.md (prospective table, 5 of 20 servers).
+WRAPPER_VALIDATION_NOTE = (
+    "ADVISORY. Prospective validation, 20 held-out servers: precision 0.989 [0.950, 1.000], "
+    "recall 0.121 [0.020, 0.256], flagged on only 5 of 20 servers; generalisation beyond those "
+    "5 servers is not established."
 )
 
 # Fixed before any validation run (see module docstring).
@@ -257,10 +261,6 @@ def _description_tokens(description: str) -> frozenset[str]:
     return frozenset(t for t in _CONTENT_TOKEN.findall(description.lower()) if t not in _STOPWORDS)
 
 
-def _name_duplicates(target: str, others: list[str]) -> list[str]:
-    return [o for o in others if check_name_collisions([target, o])]
-
-
 def _description_duplicates(target_desc: str, others: dict[str, str]) -> list[str]:
     a = _description_tokens(target_desc)
     if len(a) < _MIN_DESCRIPTION_TOKENS:
@@ -314,12 +314,10 @@ def check_task_specification(task: BlindTask, tools: list[Any]) -> list[Violatio
         add(
             CHECK_WRAPPER,
             f"required wrapper parameter(s) {', '.join(a.wrapper_gaps)}: the task does not name "
-            "every inner required field (or the wrapper declares no properties)",
+            "every inner required field (or the wrapper declares no properties). "
+            f"{WRAPPER_VALIDATION_NOTE}",
         )
     others = [t for t in tools if getattr(t, "name", None) not in (None, name)]
-    names = _name_duplicates(name, [t.name for t in others])
-    if names:
-        add(CHECK_NAME_DUP, f"near-duplicate tool name(s) in the catalog: {', '.join(names)}")
     descs = _description_duplicates(
         getattr(target, "description", None) or "",
         {t.name: getattr(t, "description", None) or "" for t in others},

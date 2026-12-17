@@ -19,7 +19,6 @@ from agentgauge.task_spec import (
     ALL_FINDING_CHECKS,
     CHECK_DESC_DUP,
     CHECK_FREE_TEXT,
-    CHECK_NAME_DUP,
     CHECK_UNKNOWN_TOOL,
     CHECK_UNSTATED,
     CHECK_WRAPPER,
@@ -118,16 +117,27 @@ class TestWrapperObjectArg:
         task = BlindTask("add", "Add a todo with title 'Pay rent' and due date 2026-01-02.")
         assert CHECK_WRAPPER not in checks(task, [t])
 
+    def test_finding_states_measured_precision_recall_and_caveat(self) -> None:
+        t = tool("cfg", {"config": {"type": "object"}}, ["config"])
+        (v,) = [
+            v
+            for v in check_task_specification(BlindTask("cfg", "Configure it."), [t])
+            if v.check == CHECK_WRAPPER
+        ]
+        for text in ("precision 0.989", "recall 0.121", "5 of 20", "not established", "ADVISORY"):
+            assert text in v.detail
+
     def test_opaque_object_fires(self) -> None:
         t = tool("cfg", {"config": {"type": "object"}}, ["config"])
         assert CHECK_WRAPPER in checks(BlindTask("cfg", "Configure it with 'fast'."), [t])
 
 
 class TestNearDuplicates:
-    def test_name_duplicate(self) -> None:
-        tools = [tool("get_user", {}, []), tool("get_users", {}, []), tool("delete_file", {}, [])]
-        assert CHECK_NAME_DUP in checks(BlindTask("get_user", "Fetch the person."), tools)
-        assert CHECK_NAME_DUP not in checks(BlindTask("delete_file", "Remove it."), tools)
+    def test_similar_names_alone_do_not_fire(self) -> None:
+        # The name-similarity check was removed before release (not validated): near-identical
+        # names with unrelated descriptions must produce no task-spec finding.
+        tools = [tool("get_user", {}, []), tool("get_users", {}, [])]
+        assert checks(BlindTask("get_user", "Fetch the person."), tools) == set()
 
     def test_description_overlap_threshold_boundary(self) -> None:
         # 4 shared of 8 distinct content tokens = 0.5 -> fires; 3 of 9 -> does not.
@@ -194,6 +204,8 @@ class TestCli:
             json.dumps([{"tool_name": tool_name, "description": "[bold red]Look[/] it up"}]),
             encoding="utf-8",
         )
+        srv = tmp_path / "srv.py"  # a real path: _check_server_target rejects nonexistent ones
+        srv.write_text("", encoding="utf-8")
         with (
             patch(
                 "agentgauge.cli.connect_stdio",
@@ -201,7 +213,7 @@ class TestCli:
             ),
             patch("agentgauge.cli.cleanup_connection", new=AsyncMock()),
         ):
-            return CliRunner().invoke(app, ["lint", "srv.py", *args, "--tasks", str(tasks)])
+            return CliRunner().invoke(app, ["lint", str(srv), *args, "--tasks", str(tasks)])
 
     def test_json_output_is_opt_in_and_never_fails_the_run(self, tmp_path: Path) -> None:
         res = self._invoke(tmp_path, ["--json"])
@@ -214,7 +226,9 @@ class TestCli:
         assert res.exit_code == 0, res.output
         assert "[red]evil[/red]" in res.output
 
-    def test_default_lint_has_no_task_specification_key(self) -> None:
+    def test_default_lint_has_no_task_specification_key(self, tmp_path: Path) -> None:
+        srv = tmp_path / "srv.py"
+        srv.write_text("", encoding="utf-8")
         info = ServerInfo(tools=[], resources=[], prompts=[])
         client = MagicMock()
         client.introspect = AsyncMock(return_value=info)
@@ -225,7 +239,7 @@ class TestCli:
             ),
             patch("agentgauge.cli.cleanup_connection", new=AsyncMock()),
         ):
-            res = CliRunner().invoke(app, ["lint", "srv.py", "--json"])
+            res = CliRunner().invoke(app, ["lint", str(srv), "--json"])
         assert "task_specification" not in json.loads(res.output)
 
 

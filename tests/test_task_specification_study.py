@@ -41,7 +41,7 @@ def test_confusion_and_metrics() -> None:
 
 def test_predicates_union() -> None:
     p = study.predicates_for({"task_spec_near_duplicate_description"})
-    assert p[study.NEAR_DUP_EITHER] and p[study.ANY]
+    assert p["task_spec_near_duplicate_description"] and p[study.ANY]
     assert not study.predicates_for(set())[study.ANY]
 
 

@@ -39,8 +39,6 @@ from agentgauge.constraints import BlindTask  # noqa: E402
 from agentgauge.linter import Severity  # noqa: E402
 from agentgauge.task_spec import (  # noqa: E402
     ALL_FINDING_CHECKS,
-    CHECK_DESC_DUP,
-    CHECK_NAME_DUP,
     check_task_specification,
 )
 
@@ -52,9 +50,8 @@ RULE_COMMIT_INITIAL = "849e9c482f60ffcddc050202d91381c3ef01362c"
 _DEFAULT_ITEMS = Path.home() / "ml-projects" / "agentgauge-r1" / "data" / "f" / "items_v2.json"
 _DEFAULT_CATALOGS = Path.home() / "agentgauge-r1-data" / "f_catalogs"
 
-NEAR_DUP_EITHER = "near_duplicate_name_or_description"
 ANY = "any_finding"
-PREDICATES: tuple[str, ...] = (*ALL_FINDING_CHECKS, NEAR_DUP_EITHER, ANY)
+PREDICATES: tuple[str, ...] = (*ALL_FINDING_CHECKS, ANY)
 
 
 # ── pure functions ──────────────────────────────────────────────────────────────────────────
@@ -104,7 +101,6 @@ def classification_metrics(c: dict[str, int]) -> dict[str, Any]:
 def predicates_for(checks: set[str]) -> dict[str, bool]:
     """Per-finding booleans plus the union predicates, from the set of fired check names."""
     out = {c: c in checks for c in ALL_FINDING_CHECKS}
-    out[NEAR_DUP_EITHER] = out[CHECK_NAME_DUP] or out[CHECK_DESC_DUP]
     out[ANY] = any(out[c] for c in ALL_FINDING_CHECKS)
     return out
 
@@ -342,8 +338,8 @@ CAVEATS: tuple[str, ...] = (
     "Possible circularity: the `near_duplicate_tool` field is a boolean that matches a threshold "
     "of about 0.70 on `max_cosine_to_other_tool`, a cosine similarity between the gold tool and "
     "the most similar other tool in the same catalog; the `primary_cause` and `all_causes` "
-    "fields are present for disputed items only. The tool-pair near-duplicate findings here use "
-    "name edit distance and description token overlap on the same catalogs, so the near-duplicate "
+    "fields are present for disputed items only. The tool-pair near-duplicate finding here uses "
+    "description token overlap on the same catalogs, so the near-duplicate "
     "result is not independent of how that field was derived. How `primary_cause` was assigned "
     "was not inspected beyond the field values.",
     "No launch claim: nothing here gates, scores or changes a published number. The check is "
