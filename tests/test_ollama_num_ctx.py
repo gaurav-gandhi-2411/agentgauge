@@ -13,6 +13,7 @@ from agentgauge.providers import (
     Message,
     OllamaProvider,
     OllamaTruncationError,
+    ProviderUnreachableError,
     check_truncation,
     compute_num_ctx,
     estimate_prompt_tokens,
@@ -290,13 +291,12 @@ async def test_up_front_threshold_is_lower_bound_plus_output_reserve() -> None:
         httpx.Response(404, json={"error": "model not found"}),
         httpx.Response(200, json={"model_info": {"general.architecture": "x"}}),
         httpx.Response(200, text="not json"),
-        httpx.ConnectError("down"),
     ],
 )
 async def test_show_unavailable_falls_back_to_old_behaviour(
-    show: httpx.Response | Exception, caplog: pytest.LogCaptureFixture
+    show: httpx.Response, caplog: pytest.LogCaptureFixture
 ) -> None:
-    respx.post(SHOW_URL).mock(side_effect=show if isinstance(show, Exception) else [show] * 3)
+    respx.post(SHOW_URL).mock(side_effect=[show] * 3)
     chat = respx.post(URL).mock(return_value=_reply(20_000))
     p = OllamaProvider()
     with caplog.at_level("WARNING", logger="agentgauge.providers"):
@@ -304,6 +304,28 @@ async def test_show_unavailable_falls_back_to_old_behaviour(
         await p.chat(_msg(60_000))
     assert json.loads(chat.calls[0].request.content)["options"]["num_ctx"] == 32768
     assert len([r for r in caplog.records if "/api/show" in r.getMessage()]) == 1  # logged once
+
+
+# Deliberate change: a connect error on /api/show used to fall back with the "no context_length"
+# warning and mark the probe done. Ollama being down is not a missing context_length.
+@respx.mock
+@pytest.mark.parametrize("exc", [httpx.ConnectError("down"), httpx.ConnectTimeout("slow")])
+async def test_show_connect_error_is_unreachable_and_probe_retried(
+    exc: Exception, caplog: pytest.LogCaptureFixture
+) -> None:
+    show = respx.post(SHOW_URL).mock(side_effect=[exc, _show(6000)])
+    chat = respx.post(URL).mock(return_value=_reply(4000))
+    p = OllamaProvider("gemma2:9b")
+    with caplog.at_level("WARNING", logger="agentgauge.providers"):
+        with pytest.raises(ProviderUnreachableError) as err:
+            await p.chat(_msg(12_000))
+        assert str(err.value) == f"Cannot reach Ollama at {OllamaProvider.BASE_URL}."
+        assert not [r for r in caplog.records if "context_length" in r.getMessage()]
+        assert chat.call_count == 0
+        await p.chat(_msg(12_000))  # Ollama is back: probes again and clamps
+    assert show.call_count == 2
+    assert json.loads(chat.calls[0].request.content)["options"]["num_ctx"] == 6000
+    assert not [r for r in caplog.records if "context_length" in r.getMessage()]
 
 
 @respx.mock

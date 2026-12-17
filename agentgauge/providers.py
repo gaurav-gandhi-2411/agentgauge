@@ -192,7 +192,6 @@ class OllamaProvider:
         """Model's maximum context length from `/api/show` (cached; None if unavailable)."""
         if self._max_ctx_probed:
             return self._max_ctx
-        self._max_ctx_probed = True
         try:
             resp = await client.post(f"{self.BASE_URL}/api/show", json={"model": self._model})
             resp.raise_for_status()
@@ -203,8 +202,13 @@ class OllamaProvider:
                 if k.endswith(".context_length") and isinstance(v, int) and v > 0
             ]
             self._max_ctx = values[0] if values else None
+        except (httpx.ConnectError, httpx.ConnectTimeout):
+            # Ollama is down, not "no context_length": leave the probe pending (retried on the
+            # next call) and let chat()'s handler raise ProviderUnreachableError.
+            raise
         except Exception:  # best-effort probe; must never break the chat call
             self._max_ctx = None
+        self._max_ctx_probed = True
         if self._max_ctx is None:
             _log.warning(
                 "Ollama /api/show gave no context_length for %s; num_ctx is not clamped to "
