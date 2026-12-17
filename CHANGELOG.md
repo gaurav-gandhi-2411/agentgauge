@@ -27,10 +27,9 @@ dependency-lockfile updates only).
   prospective precision 0.989 [0.950, 1.000] (prospective.json:14), recall 0.121 [0.020, 0.256]
   (prospective.json:15), flagged on 5 of 20 held-out servers (prospective.json:17-18); generalisation
   beyond those 5 servers is not established.
-- **A near-duplicate tool-NAME check was built and removed before release** (it was not validated
-  as a standalone advisory). `reports/task_specification_validation.md` rows named
-  `task_spec_near_duplicate_name` / `near_duplicate_name_or_description`, if present, describe that
-  removed check. The existing `name_collision` lint rule is unaffected.
+- **A near-duplicate tool-name task check was built and removed before release** (not carried
+  forward as an advisory). The regenerated validation report no longer contains it. The existing
+  `name_collision` lint rule is unaffected.
 
 ### Changed on `fix/integrity-hygiene`
 
