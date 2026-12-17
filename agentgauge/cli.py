@@ -1313,14 +1313,19 @@ def _extract_demo(assets: Any, dest: Path, console: Console) -> None:
                 shutil.copyfile(src, dest / name)
     except OSError as exc:
         raise _fail(f"cannot write demo files to {dest}: {exc.strerror or exc}") from None
-    console.print(f"[green]Extracted {len(_DEMO_FILES)} demo files to {dest}[/green]")
+
+    # escape(): `dest` is a user-supplied path and may contain `[...]`, which Rich parses as markup
+    def p(name: str) -> str:
+        return escape(str(dest / name))
+
+    console.print(f"[green]Extracted {len(_DEMO_FILES)} demo files to {escape(str(dest))}[/green]")
     console.print(
         "\nTry it:\n"
-        f"  agentgauge lint {dest / 'before_server.py'}\n"
-        f"  agentgauge diff --replay-before {dest / 'replay_before.json'} "
-        f"--replay-after {dest / 'replay_after.json'}\n"
-        f"  agentgauge diff {dest / 'before_server.py'} {dest / 'after_server.py'} "
-        f"--tasks {dest / 'tasks.json'}   # live: needs Ollama + gemma2:9b\n"
+        f"  agentgauge lint {p('before_server.py')}\n"
+        f"  agentgauge diff --replay-before {p('replay_before.json')} "
+        f"--replay-after {p('replay_after.json')}\n"
+        f"  agentgauge diff {p('before_server.py')} {p('after_server.py')} "
+        f"--tasks {p('tasks.json')}   # live: needs Ollama + gemma2:9b\n"
     )
 
 

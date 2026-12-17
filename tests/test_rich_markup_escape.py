@@ -156,3 +156,16 @@ def test_fix_async_missing_target_path_with_markup_does_not_crash(tmp_path) -> N
             )
         )
     assert "no[x] not found" in buf.getvalue()
+
+
+def test_extract_demo_dest_path_with_markup_renders_literally(tmp_path) -> None:
+    """`demo --extract DIR` echoed the user-supplied DIR through Rich markup; a `[bold]` in it
+    was swallowed (a stray `[/x]` would crash)."""
+    from importlib import resources
+
+    dest = tmp_path / "d[bold]x[/bold]"
+    console, buf = _console()
+    cli._extract_demo(resources.files("agentgauge.demo"), dest, console)
+    out = buf.getvalue()
+    assert f"demo files to {dest}" in out
+    assert str(dest / "before_server.py") in out
