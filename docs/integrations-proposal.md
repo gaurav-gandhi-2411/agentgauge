@@ -1,23 +1,29 @@
 # Integrations proposal: pytest, GitHub Actions, MLflow / W&B, Inspect AI / promptfoo
 
-Status: proposal, nothing built. Written 2026-10-23 against `origin/main` (`03588c6`, 0.5.3) and
-`origin/release/v0.6.0` (`ac553db`). Each section covers user value, effort, maintenance cost, risks
+Status: proposal; none of the four integrations is merged. Written 2026-10-23 against
+`origin/main` (`03588c6`, 0.5.3) and `origin/release/v0.6.0` (`ac553db`). **Updated 2026-12-17**
+against `origin/main` `b31cf13` (`pyproject.toml` still says 0.5.3): #123 (first-run demo, replay
+without server paths, lint-only `init` workflow) is now on `main`, and prerequisite P0 is
+implemented in PR #142, open and not merged. Branches `feat/github-action` and
+`feat/pytest-plugin` exist locally; neither is a PR. Each section covers user value, effort, maintenance cost, risks
 and what would show it worked; the recommended order is at the end.
 
 **Evidence rules.** Every external API named below comes from an official docs page in
 [Sources](#sources), read 2026-10-23 through a summarizing fetch tool: treat signatures as
 "confirmed to exist, re-read before coding", not verbatim copies. Unconfirmed items are marked
 **unverified**. There are no user counts, download figures or market sizes here, measured or
-implied. **Assumption** marks a judgment call, not a finding.
+implied. **Assumption** marks a judgment call, not a finding. Effort figures (S/M/L and day
+ranges) are the author's estimates, not measurements.
 
 ---
 
 ## 0. What exists today, and the gaps every integration hits
 
-### Surface on `main` (0.5.3)
+### Surface on `main` (`b31cf13`, still versioned 0.5.3)
 
 - `agentgauge diff BEFORE AFTER --tasks T.json`: a live run with bootstrap CI over joint success,
-  decomposed into selection accuracy and argument accuracy.
+  decomposed into selection accuracy and argument accuracy. `--threshold` defaults to `0.05`
+  (`cli.py` `diff`). `BEFORE` and `AFTER` are optional when both replay flags are given.
   `--replay-before/--replay-after` read pre-collected trial outcomes instead and need no model.
   Exit codes: 0 = `improvement` / `no_change` / `insufficient_sensitivity` / `ceiling` / `floor`;
   1 = `regression`; 2 = usage error, failed audit, or backend unreachable. `--json` emits `verdict`,
@@ -27,19 +33,20 @@ implied. **Assumption** marks a judgment call, not a finding.
   to `TARGET`**, even with `--replay`, because it lints the live tool list. So `eval` replay is not
   server-free.
 - `agentgauge lint`: a deterministic linter that uses no model.
-- `agentgauge init`: scaffolds `agentgauge_tasks.json` and `.github/workflows/agentgauge.yml`. On
-  `main` that workflow runs lint and then a **live** diff that needs Ollama reachable from the runner.
-  It posts a PR comment through `actions/github-script` and needs `pull-requests: write`.
-- The replay file format is a bare JSON list of
+- `agentgauge init`: scaffolds `agentgauge_tasks.json` and `.github/workflows/agentgauge.yml`. The
+  workflow runs lint by default and tees to `$GITHUB_STEP_SUMMARY`; the live diff job (Ollama
+  installed on the runner) is opt-in via the repository variable `AGENTGAUGE_LIVE_DIFF`, and the
+  workflow declares `permissions: contents: read` (`_GITHUB_ACTION_TEMPLATE` in `cli.py`).
+- On `main` the replay file format is a bare JSON list of
   `{task_tool_name, selected_tool, constraint_satisfaction}`. It is loaded by `_load_replay_trials`,
-  a private function in `cli.py`.
+  a private function in `cli.py`. PR #142 adds a versioned format (see P0 below).
 - `agentgauge/cassette.py` (`CassetteProvider`) replays provider `chat()` calls; library-only.
 
-### Only on `release/v0.6.0` (from unmerged PR #123 and the follow-up branches)
+### Added by #123 (written 2026-10-23 as "only on `release/v0.6.0`"; now also on `main`)
 
 | Feature | Why an integration needs it |
 |---|---|
-| `diff` with `--replay-before/--replay-after` and **no server paths** (`before`/`after` become optional) | On `main` the two positional paths are still required, so a replay-only caller has to pass dummy strings. The Action and the pytest fixture should not ship that wart. |
+| `diff` with `--replay-before/--replay-after` and **no server paths** (`before`/`after` are optional) | Before #123 the two positional paths were required, so a replay-only caller had to pass dummy strings. The Action and the pytest fixture should not ship that wart. |
 | `agentgauge demo` plus bundled `agentgauge/demo/replay_{before,after}.json` | A ready-made, provenance-documented replay pair for self-tests of the Action and the plugin. |
 | Lint-only `init` workflow (live diff opt-in via `vars.AGENTGAUGE_LIVE_DIFF`) that tees to `$GITHUB_STEP_SUMMARY` | It already establishes the "no model in CI by default" posture the Action builds on. |
 | n=1 per arm returns `insufficient_sensitivity` with `ci_lo`/`ci_hi` = `null` | The verdict-to-outcome mappings below assume null CIs can occur. |
@@ -48,7 +55,18 @@ implied. **Assumption** marks a judgment call, not a finding.
 **Assumption:** the integrations target 0.6.0 or later. Building them on 0.5.3 would mean
 re-solving problems that #123 already solves.
 
-### Gaps that exist even on `release/v0.6.0` (prerequisite "P0")
+### Gaps that existed on `release/v0.6.0` and `main` (prerequisite "P0")
+
+**Status 2026-12-17: P0 is implemented in PR #142 (`feat/diff-save-trials`), open and not
+merged.** It adds `diff --save-before/--save-after`, `eval --save`, a public `agentgauge/replay.py`,
+a v1 replay format with a provenance block, a staleness check against the live server's tool-schema
+hash (and the tasks-file hash), and `--allow-stale-replay` to downgrade a stale replay to a
+warning. Legacy bare-list files still load, with a warning that they cannot be checked. The v1
+file differs from the sketch in item 2 below: it is
+`{"format": "agentgauge-replay", "format_version": 1, "agentgauge_version", "model", "seed",
+"trials_per_task", "created_utc", "server": {"target", "tools_sha256"}, "tasks_sha256", "trials"}`
+(`agentgauge/replay.py` on that branch). The three items below are the problem statement as
+written on 2026-10-23, kept for the reasoning.
 
 1. **No CLI way to write the replay files.** The v0.6.0 workflow comment says to "commit the
    recorded trials", but neither `diff` nor `eval` has an output flag for trial outcomes. The demo
@@ -67,8 +85,8 @@ re-solving problems that #123 already solves.
 3. **No public library API.** `_load_replay_trials` and `_collect_trials` are private. A pytest
    plugin should import from a public module (for example `agentgauge.replay`), not from `cli.py`.
 
-P0 effort: **S (1–2 days)** (flag, wrapper with back-compatible loader, public functions, tests).
-None of the four integrations is sound without it.
+P0 effort estimate (2026-10-23): **S (1–2 days)** (flag, wrapper with back-compatible loader,
+public functions, tests). None of the four integrations is sound without it.
 
 ---
 
@@ -354,10 +372,11 @@ task.py, convert.py}`, an `[inspect]` extra, and tests over a recorded `.eval` f
 `.eval` format is binary, so the fixture must be generated by a pinned Inspect version. It also
 needs a parity study (below).
 
-**Maintenance cost: high.** The search results listed `inspect-ai` releases up to `0.3.251`, so
-the release cadence is very fast and the version is pre-1.0. The log schema, message types and MCP
-helpers can move between patch releases. This is an observation from PyPI search-result titles,
-not a documented policy.
+**Maintenance cost: high.** Search output on 2026-10-23 listed `inspect-ai` releases up to
+`0.3.251` (a dated snapshot, not a current version; not re-checked since), which suggested a very
+fast release cadence on a pre-1.0 version. The log schema, message types and MCP helpers may move
+between patch releases. This is an observation from PyPI search-result titles, not a documented
+policy.
 
 **Risks:** Inspect's agent loop differs from agentgauge's two-prompt (select, then arguments)
 runner. A verdict produced from Inspect trials is a different measurement, and its MDE and
@@ -420,7 +439,7 @@ Criteria, applied in order: customer value, then reach, then effort, then mainte
 
 | Rank | Item | Value | Reach | Effort | Maintenance | One-line reason |
 |---|---|---|---|---|---|---|
-| 0 | **P0: `--save-trials`, provenance wrapper, public API** | prerequisite | all | S (1–2 d) | low | Without it, every replay-mode integration either cannot be fed or gates stale recordings. |
+| 0 | **P0: save flags, provenance wrapper, public API** (implemented in PR #142, not merged) | prerequisite | all | S (1–2 d) | low | Without it, every replay-mode integration either cannot be fed or gates stale recordings. |
 | **1** | **GitHub Action (composite, replay mode)** | high | high | S–M (2–4 d) | low–moderate | It turns the existing `init` workflow into a versioned one-line PR gate with no model, GPU or secrets, at the point where description changes are reviewed. |
 | 2 | pytest plugin | high | medium–high | M (3–5 d) | low | The same gate inside the test suite Python MCP maintainers already run. Slightly more design surface (outcome mapping, auto-load safety). |
 | 3 | MLflow / W&B logging | medium | medium | S–M (2–3 d) | moderate | Cheap and contained behind extras, but it records verdicts rather than preventing regressions, and it brings heavy optional dependency trees. |
@@ -494,4 +513,6 @@ signature (truncated); the Inspect hooks API and the `ChatMessageAssistant.tool_
 promptfoo `metadata.toolCalls` in exports, and export-schema stability; Inspect release cadence
 (from PyPI search-result titles only); Marketplace name availability. Codebase claims (flags, exit
 codes, JSON fields, replay format, the missing save-trials flag) come from reading `cli.py` and
-`harness.py` on `origin/main` and `origin/release/v0.6.0`, not from running the CLI.
+`harness.py` on `origin/main` and `origin/release/v0.6.0`, not from running the CLI. The
+2026-12-17 update re-read `cli.py` and `harness.py` on `origin/main` `b31cf13` and `cli.py` and
+`replay.py` on branch `feat/diff-save-trials` (PR #142), also without running the CLI.
