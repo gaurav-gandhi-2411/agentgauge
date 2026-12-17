@@ -23,7 +23,7 @@ describes a ticket with its project, title and priority in the text, and constra
 the title (via its order number) and the priority (`agentgauge/cli.py`,
 `_STARTER_TASKS_TEMPLATE`). Note the README quickstart and the predictive-validity report say to
 never quote "the gold tool name or a required literal value" in the task text, because that makes
-selection trivial (`README.md`, Quickstart step 2; `reports/predictive_validity_study.md`,
+selection trivial (`README.md`, Quickstart, "Write your own tasks" bullet; `reports/predictive_validity_study.md`,
 artifact 1). That wording seems to conflict with this section. This guide's reconciliation, which
 is a synthesis and **not measured in this repo**: state the values the agent must pass in natural
 language, without naming the tool and without lifting them verbatim from the tool's own
@@ -63,15 +63,16 @@ fails, and no audit rule for that specific failure (the check above only catches
 naming a missing top-level parameter).
 
 One pre-registered prospective result bears on this. A separate opt-in task-specification lint
-(`task_spec_wrapper_object_arg`, frozen at commit d0bd2e7, on branch
-`feat/lint-task-specification`) flags a task when its target tool has a required wrapper
+(`task_spec_wrapper_object_arg`, frozen at commit d0bd2e7; in PR #145, branch
+`feat/lint-task-specification`, not yet merged, so not in `main` or this branch) flags a task when its target tool has a required wrapper
 parameter and the task text does not name every inner required field. On 20 held-out servers
 (2,792 tasks; outcome: two open-model labellers and the generator disagree on a required
 argument), its precision was 0.989 (95% CI 0.950 to 1.000) but its recall was only 0.121
 (0.020 to 0.256), and it flagged tasks on just 5 of the 20 servers (89 flags). All flags came
 from those 5 servers, so generalisation beyond them is not established. Read a flag as
-a reliable hint; read silence as no information. Numbers: `reports/task_specification_prospective.json`
-and `reports/task_specification_validation.md` on that branch (not on this one).
+a reliable hint; read silence as no information. The check is ADVISORY. Numbers:
+`reports/task_specification_prospective.json` and `reports/task_specification_validation.md`, both
+on the PR #145 branch only.
 
 ## 3. Watch near-duplicate tools
 
@@ -179,11 +180,11 @@ agentgauge diff before_server.py after_server.py --tasks agentgauge_tasks.json
 | Constraint on a non-top-level param is BLOCKING, pre-trial, exit 2 | `agentgauge/audit.py`; `agentgauge/cli.py` | `check_scoring_reference_consistency`; `_schema_audit_or_exit` |
 | Coverage line only on live runs with tasks | `agentgauge/cli.py` | `coverage: CoverageSummary | None = None  # needs the tasks file, so live runs only` |
 | Worked example constrains project, title (`contains` "4417") and priority | `agentgauge/cli.py` | `_STARTER_TASKS_TEMPLATE` |
-| Do not quote gold tool name or required literal values | `README.md` | Quickstart step 2 |
+| Do not quote gold tool name or required literal values | `README.md` | Quickstart, "Write your own tasks" bullet |
 | Same, as a fixed measurement artifact | `reports/predictive_validity_study.md` | artifact 1 ("Task-name leakage") |
 | Real Jira API nests `fields.project.key`; fixtures flatten | `evals/fixtures/v2_4_corpus/jira_issues_NOTES.md` | "Honesty about sourcing" |
 | S3 tools are simplified wrappers with flat params | `evals/fixtures/v2_4_corpus/aws_s3_NOTES.md` | opening paragraph |
-| Wrapper-object lint, prospective: precision 0.989 [0.950, 1.000], recall 0.121, 89 flags all from 5 of 20 servers (generalisation not established) | `reports/task_specification_prospective.json` (branch `feat/lint-task-specification`, lint frozen at d0bd2e7) | `task_spec_wrapper_object_arg` |
+| Wrapper-object lint, prospective: precision 0.989 [0.950, 1.000], recall 0.121, 89 flags all from 5 of 20 servers (generalisation not established) | `reports/task_specification_prospective.json` (PR #145 branch `feat/lint-task-specification` only, not yet merged; lint frozen at d0bd2e7) | `task_spec_wrapper_object_arg` |
 | Floor ties from ambiguous gold: `find_entries`/`lookup_data`, `book_slot`/`plan_event` | `STATUS.md` | T18 "Scope" paragraph ("2 tied at floor") |
 | `name_collision` advisory at similarity >= 0.8 | `agentgauge/linter.py`; `agentgauge/scorer.py` | `check_name_collisions`; `_COLLISION_THRESHOLD = 0.8` |
 | Scan deducts 0.15 per pair, capped 0.30 | `agentgauge/scorer.py` | `_COLLISION_PENALTY` and the comment above it |
