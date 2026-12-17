@@ -20,7 +20,14 @@ from rich.markup import escape
 
 from agentgauge import __version__
 from agentgauge.audit import AuditReport, CoverageSummary, run_audit, summarize_constraint_coverage
-from agentgauge.client import cleanup_connection, connect_http, connect_stdio
+from agentgauge.client import (
+    STDERR_TAIL_LINES,
+    MCPClient,
+    ServerStartError,
+    cleanup_connection,
+    connect_http,
+    connect_stdio,
+)
 from agentgauge.constraints import BlindTask, constraint_satisfaction
 from agentgauge.fixer import (
     DEFAULT_MIN_DELTA,
@@ -31,7 +38,14 @@ from agentgauge.fixer import (
     assert_generator_ne_judge,
     run_fixer,
 )
-from agentgauge.harness import DecomposedRate, DiffResult, TrialOutcome, Verdict, diff_from_trials
+from agentgauge.harness import (
+    MIN_TRIALS_PER_ARM,
+    DecomposedRate,
+    DiffResult,
+    TrialOutcome,
+    Verdict,
+    diff_from_trials,
+)
 from agentgauge.linter import LintReport, lint_tool_set
 from agentgauge.provider_config import create_provider, load_provider_config
 from agentgauge.providers import MockProvider, OllamaProvider, Provider, ProviderUnreachableError
@@ -101,11 +115,31 @@ def main(
 # validation behind it. `agentgauge lint` (the deterministic defect linter) is
 # a fast, zero-LLM-cost secondary utility: useful on its own, but it has at
 # most one rule with a validated causal effect on task success (see the
-# per-rule measured-effect table in README.md) -- the harness is what actually
+# per-rule measured-effect table in docs/history/measurement-history.md) -- the harness is what actually
 # measures whether a change helped. `scan`/`fix`/`ci`/`try` below are v1,
 # legacy, not the recommended surface (reports/predictive_validity_study.md
 # found none of v1's 8 LLM-judged axes predict real task success).
 # ─────────────────────────────────────────────────────────────────────────────
+
+
+async def _connect_stdio(target: str) -> tuple[MCPClient, Any]:
+    """Start a stdio server script; a crash on start becomes a short stderr message + exit 2.
+
+    Without this the user saw a ~100-line async traceback ending in `McpError: Connection
+    closed`, which says nothing about WHY the server died -- its own stderr does.
+    """
+    try:
+        # sys.executable so the subprocess inherits the active venv, not system Python.
+        return await connect_stdio(sys.executable, [target])
+    except ServerStartError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        if exc.stderr_tail:
+            indented = "\n".join(f"  | {ln}" for ln in exc.stderr_tail.splitlines())
+            typer.echo(f"Server stderr (last {STDERR_TAIL_LINES} lines max):\n{indented}", err=True)
+        else:
+            typer.echo("The server wrote nothing to stderr.", err=True)
+        typer.echo(f"Run `{Path(sys.executable).name} {target}` directly to reproduce.", err=True)
+        raise typer.Exit(2) from None
 
 
 class CliError(Exception):
@@ -172,7 +206,7 @@ async def _connect(target: str) -> tuple[Any, Any, str | None]:
         client, ctx = await connect_http(target)
         return client, ctx, target
     _check_server_target(target)
-    client, ctx = await connect_stdio(sys.executable, [target])
+    client, ctx = await _connect_stdio(target)
     return client, ctx, None
 
 
@@ -196,19 +230,25 @@ def _print_lint_report(report: LintReport, console: Console, *, show_info: bool)
             f"[bold red]{len(report.blocking)} BLOCKING violation(s) (fails CI):[/bold red]"
         )
         for v in report.blocking:
-            console.print(f"  [red]x[/red] [{v.check}] {v.tool_name}: {v.detail}")
+            console.print(
+                f"  [red]x[/red] {escape(f'[{v.check}]')} {escape(v.tool_name)}: {escape(v.detail)}"
+            )
     if report.advisory:
         console.print(
             f"[bold yellow]{len(report.advisory)} ADVISORY violation(s) (does not fail CI):[/bold yellow]"
         )
         for v in report.advisory:
-            console.print(f"  [yellow]![/yellow] [{v.check}] {v.tool_name}: {v.detail}")
+            console.print(
+                f"  [yellow]![/yellow] {escape(f'[{v.check}]')} {escape(v.tool_name)}: {escape(v.detail)}"
+            )
     if show_info and report.info:
         console.print(
             f"\n[bold yellow]{len(report.info)} INFO-severity hint(s) (off by default):[/bold yellow]"
         )
         for v in report.info:
-            console.print(f"  [yellow]-[/yellow] [{v.check}] {v.tool_name}: {v.detail}")
+            console.print(
+                f"  [yellow]-[/yellow] {escape(f'[{v.check}]')} {escape(v.tool_name)}: {escape(v.detail)}"
+            )
 
 
 @app.command()
@@ -275,11 +315,13 @@ def diff(
             "--trials",
             "-t",
             help=(
-                "Trials per task. Default 1: measured ICC=0.793 means repeat trials on the "
-                "SAME task carry almost no independent information -- more distinct TASKS is "
-                "what buys detection power. At 100 tasks/arm x 1 trial, MDE=0.085 at 80% power "
-                "(reports/v2_2_optimal_allocation.md) -- write ~100 tasks in your --tasks file "
-                "for a reliable regression gate, not more trials per task."
+                "Trials per task. Default 1. Measured with per-trial seeds on 44 tool sets "
+                "(evals/fixtures/recalibration_seedfix/results.md): ICC(1)=0.73 (95% CI "
+                "0.65-0.81), i.e. about three quarters of outcome variance is between tasks, so "
+                "repeat trials of the SAME task add little independent information. More "
+                "distinct TASKS buy detection power, not more trials per task: at 100 tasks/arm "
+                "x 1 trial the simulated MDE is 0.088 at 80% power (sensitivity range 0.077-"
+                "0.100) -- write ~100 tasks or more in your --tasks file."
             ),
         ),
     ] = 1,
@@ -308,7 +350,7 @@ def diff(
     comparison of real task success between two tool-set variants, decomposed
     into selection vs. argument accuracy -- measures whether a change actually
     helped, which `agentgauge lint`'s static rules mostly do not validate on
-    their own (see README.md's per-rule measured-effect table).
+    their own (see docs/history/measurement-history.md for the per-rule measured-effect table).
 
     Exit codes: 0 = IMPROVEMENT, NO_CHANGE, INSUFFICIENT_SENSITIVITY, or CEILING / FLOOR (every
     trial in both arms scored 1.0 / 0.0: no delta is reported, the task set has no headroom or no
@@ -487,11 +529,13 @@ async def _diff_async(
 
     if json_output:
         no_delta = result.verdict in (Verdict.CEILING, Verdict.FLOOR)  # nothing to estimate
+        # An arm with < MIN_TRIALS_PER_ARM trials has a point difference but no interval.
+        no_ci = min(len(before_trials), len(after_trials)) < MIN_TRIALS_PER_ARM
         payload = {
             "verdict": result.verdict.value,
             "delta": None if no_delta else result.delta,
-            "ci_lo": None if no_delta else result.ci_lo,
-            "ci_hi": None if no_delta else result.ci_hi,
+            "ci_lo": None if no_delta or no_ci else result.ci_lo,
+            "ci_hi": None if no_delta or no_ci else result.ci_hi,
             "threshold": result.threshold,
             "message": result.message,
             "before": {
@@ -784,10 +828,9 @@ def _trial_audit_or_exit(report: AuditReport, *, console: Console, json_output: 
 
 def _print_audit_report(report: AuditReport, console: Console) -> None:
     for f in report.blocking:
-        # escape(): details carry labels like "[after]" that Rich would otherwise swallow as markup
-        console.print(f"[bold red]AUDIT BLOCK[/bold red] ({f.check}): {escape(f.detail)}")
+        console.print(f"[bold red]AUDIT BLOCK[/bold red] ({escape(f.check)}): {escape(f.detail)}")
     for f in report.warnings:
-        console.print(f"[yellow]AUDIT WARN[/yellow] ({f.check}): {escape(f.detail)}")
+        console.print(f"[yellow]AUDIT WARN[/yellow] ({escape(f.check)}): {escape(f.detail)}")
 
 
 def _save_trials(
@@ -930,10 +973,11 @@ def eval_cmd(
             "--trials",
             "-t",
             help=(
-                "Trials per task. Default 1: measured ICC=0.793 means repeat trials on the "
-                "SAME task carry almost no independent information (reports/"
-                "v2_variance_structure.md) -- more distinct TASKS, not more trials per task, "
-                "is what buys detection power (reports/v2_2_optimal_allocation.md)."
+                "Trials per task. Default 1. Measured with per-trial seeds on 44 tool sets "
+                "(evals/fixtures/recalibration_seedfix/results.md): ICC(1)=0.73 (95% CI "
+                "0.65-0.81), so repeat trials of the SAME task add little independent "
+                "information -- more distinct TASKS, not more trials per task, is what buys "
+                "detection power."
             ),
         ),
     ] = 1,
@@ -1303,16 +1347,20 @@ def init(
 
     try:
         if tasks_path.exists():
-            console.print(f"[yellow]{tasks_path} already exists -- not overwriting.[/yellow]")
+            console.print(
+                f"[yellow]{escape(str(tasks_path))} already exists -- not overwriting.[/yellow]"
+            )
         else:
             tasks_path.write_text(_STARTER_TASKS_TEMPLATE, encoding="utf-8")
-            console.print(f"[green]Wrote {tasks_path}[/green]")
+            console.print(f"[green]Wrote {escape(str(tasks_path))}[/green]")
 
         if workflow_path.exists():
-            console.print(f"[yellow]{workflow_path} already exists -- not overwriting.[/yellow]")
+            console.print(
+                f"[yellow]{escape(str(workflow_path))} already exists -- not overwriting.[/yellow]"
+            )
         else:
             workflow_path.write_text(_GITHUB_ACTION_TEMPLATE, encoding="utf-8")
-            console.print(f"[green]Wrote {workflow_path}[/green]")
+            console.print(f"[green]Wrote {escape(str(workflow_path))}[/green]")
     except OSError as exc:
         raise _fail(f"cannot write scaffold files under {out_dir}: {exc.strerror or exc}") from None
 
@@ -1453,14 +1501,19 @@ def _extract_demo(assets: Any, dest: Path, console: Console) -> None:
                 shutil.copyfile(src, dest / name)
     except OSError as exc:
         raise _fail(f"cannot write demo files to {dest}: {exc.strerror or exc}") from None
-    console.print(f"[green]Extracted {len(_DEMO_FILES)} demo files to {dest}[/green]")
+
+    # escape(): `dest` is a user-supplied path and may contain `[...]`, which Rich parses as markup
+    def p(name: str) -> str:
+        return escape(str(dest / name))
+
+    console.print(f"[green]Extracted {len(_DEMO_FILES)} demo files to {escape(str(dest))}[/green]")
     console.print(
         "\nTry it:\n"
-        f"  agentgauge lint {dest / 'before_server.py'}\n"
-        f"  agentgauge diff --replay-before {dest / 'replay_before.json'} "
-        f"--replay-after {dest / 'replay_after.json'}\n"
-        f"  agentgauge diff {dest / 'before_server.py'} {dest / 'after_server.py'} "
-        f"--tasks {dest / 'tasks.json'}   # live: needs Ollama + gemma2:9b\n"
+        f"  agentgauge lint {p('before_server.py')}\n"
+        f"  agentgauge diff --replay-before {p('replay_before.json')} "
+        f"--replay-after {p('replay_after.json')}\n"
+        f"  agentgauge diff {p('before_server.py')} {p('after_server.py')} "
+        f"--tasks {p('tasks.json')}   # live: needs Ollama + gemma2:9b\n"
     )
 
 
@@ -1494,11 +1547,11 @@ def _bak_path(source: Path) -> Path:
 def _render_fix_inline(candidate: FixCandidate, console: Console) -> None:
     """Print a compact before→after block for one accepted fix."""
     is_tty = console.is_terminal
-    label = f"{candidate.tool_name}:{candidate.dim} (+{candidate.delta:.1f})"
+    label = escape(f"{candidate.tool_name}:{candidate.dim} (+{candidate.delta:.1f})")
 
     if candidate.dim == "description_quality":
-        old_text = candidate.old_description or "(none)"
-        new_text = candidate.new_description or "(none)"
+        old_text = escape(candidate.old_description or "(none)")
+        new_text = escape(candidate.new_description or "(none)")
         if is_tty:
             console.print(f"  [bold]{label}[/bold]")
             console.print(f"  [red]- {old_text}[/red]")
@@ -1512,18 +1565,18 @@ def _render_fix_inline(candidate: FixCandidate, console: Console) -> None:
             console.print(f"  [bold]{label}[/bold]")
             for param, meta in candidate.new_schema_props.items():
                 old_meta = candidate.old_schema_props.get(param, {})
-                old_str = str(old_meta) if old_meta else "(no metadata)"
-                new_str = str(meta)
-                console.print(f"  [dim]{param}:[/dim]")
+                old_str = escape(str(old_meta)) if old_meta else "(no metadata)"
+                new_str = escape(str(meta))
+                console.print(f"  [dim]{escape(param)}:[/dim]")
                 console.print(f"    [red]- {old_str}[/red]")
                 console.print(f"    [green]+ {new_str}[/green]")
         else:
             console.print(f"  {label}")
             for param, meta in candidate.new_schema_props.items():
                 old_meta = candidate.old_schema_props.get(param, {})
-                old_str = str(old_meta) if old_meta else "(no metadata)"
-                new_str = str(meta)
-                console.print(f"  {param}:")
+                old_str = escape(str(old_meta)) if old_meta else "(no metadata)"
+                new_str = escape(str(meta))
+                console.print(f"  {escape(param)}:")
                 console.print(f"    - {old_str}")
                 console.print(f"    + {new_str}")
 
@@ -1569,14 +1622,13 @@ async def _scan_async(
         _check_server_target(target)
     await _preflight_provider(provider)
 
-    console.print(f"[dim]Connecting to [bold]{target}[/bold]...[/dim]")
+    console.print(f"[dim]Connecting to [bold]{escape(target)}[/bold]...[/dim]")
 
     if _is_url(target):
         client, ctx = await connect_http(target)
         base_url: str | None = target
     else:
-        # Use sys.executable so the subprocess inherits the active venv, not system Python.
-        client, ctx = await connect_stdio(sys.executable, [target])
+        client, ctx = await _connect_stdio(target)
         base_url = None  # stdio servers have no HTTP base URL; no llms.txt to fetch
 
     try:
@@ -1596,13 +1648,13 @@ async def _scan_async(
             suffix = out.suffix.lower()
             if suffix == ".json":
                 out.write_text(render_json_stable(report), encoding="utf-8")
-                console.print(f"[dim]JSON report written to {out}[/dim]")
+                console.print(f"[dim]JSON report written to {escape(str(out))}[/dim]")
             elif suffix == ".html":
                 out.write_text(render_html(report), encoding="utf-8")
-                console.print(f"[dim]HTML report written to {out}[/dim]")
+                console.print(f"[dim]HTML report written to {escape(str(out))}[/dim]")
             else:
                 console.print(
-                    f"[yellow]Warning: unsupported output format '{suffix}' — skipping write[/yellow]"
+                    f"[yellow]Warning: unsupported output format '{escape(suffix)}' — skipping write[/yellow]"
                 )
 
         return report.overall
@@ -1692,7 +1744,7 @@ async def _fix_async(
     dim_list = [d.strip() for d in dims.split(",") if d.strip()]
     source_path = Path(target)
     if not source_path.exists():
-        console.print(f"[red]Error: {target} not found[/red]")
+        console.print(f"[red]Error: {escape(target)} not found[/red]")
         raise typer.Exit(1)
 
     if mock:
@@ -1704,7 +1756,7 @@ async def _fix_async(
     await _preflight_provider(generator)
 
     # Introspect tools by connecting to the server
-    client, ctx = await connect_stdio(sys.executable, [target])
+    client, ctx = await _connect_stdio(target)
     try:
         info = await client.introspect()
         console.print(f"[dim]Found {len(info.tools)} tools[/dim]")
@@ -1723,16 +1775,18 @@ async def _fix_async(
         # Print accepted fixes with inline before/after
         for c in report.accepted:
             console.print(
-                f"[green]ACCEPTED[/green] {c.tool_name}:{c.dim} — "
+                f"[green]ACCEPTED[/green] {escape(c.tool_name)}:{c.dim} — "
                 f"delta={c.delta:+.1f} (threshold={c.threshold:.1f})"
             )
             _render_fix_inline(c, console)
 
         for c in report.rejected:
-            console.print(f"[yellow]REJECTED[/yellow] {c.tool_name}:{c.dim} — {c.rejection_reason}")
+            console.print(
+                f"[yellow]REJECTED[/yellow] {escape(c.tool_name)}:{c.dim} — {escape(c.rejection_reason)}"
+            )
 
         for s in report.skipped:
-            console.print(f"[dim]SKIPPED {s}[/dim]")
+            console.print(f"[dim]SKIPPED {escape(str(s))}[/dim]")
 
         generated = len(report.accepted) + len(report.rejected)
         console.print(
@@ -1744,14 +1798,16 @@ async def _fix_async(
 
         if out_diff and report.diff_text:
             out_diff.write_text(report.diff_text, encoding="utf-8")
-            console.print(f"[dim]Diff written to {out_diff}[/dim]")
+            console.print(f"[dim]Diff written to {escape(str(out_diff))}[/dim]")
 
         if apply and report.accepted and report.patched_source:
             bak = _bak_path(source_path)
             bak.write_text(source_path.read_text(encoding="utf-8"), encoding="utf-8")
-            console.print(f"[dim]Backup written to {bak}[/dim]")
+            console.print(f"[dim]Backup written to {escape(str(bak))}[/dim]")
             source_path.write_text(report.patched_source, encoding="utf-8")
-            console.print(f"[green]Applied {len(report.accepted)} fix(es) to {source_path}[/green]")
+            console.print(
+                f"[green]Applied {len(report.accepted)} fix(es) to {escape(str(source_path))}[/green]"
+            )
         elif apply and not report.accepted:
             console.print("[dim]Nothing to apply — no accepted fixes[/dim]")
 
@@ -1859,7 +1915,7 @@ async def _try_async(
     )
 
     # Step (c): apply hint
-    console.print(f"\nRun `agentgauge fix {target} --apply` to apply these fixes.")
+    console.print(f"\nRun `agentgauge fix {escape(target)} --apply` to apply these fixes.")
 
 
 # Measured cost finding, v0.5.0 (reports/v0_5_probe_power_fix.md section 5): at the n_tasks
