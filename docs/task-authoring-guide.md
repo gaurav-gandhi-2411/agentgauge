@@ -152,7 +152,7 @@ comment above `_QUOTED`).
 ## How to check your tasks
 
 Flags verified against `uv run agentgauge --help` and each subcommand's `--help`. There is no
-standalone `audit` subcommand: the "agentgauge audit" the README mentions is the in-process audit
+standalone `audit` subcommand: the README's "Audit gate" bullet describes the in-process audit
 inside `diff` and `eval`, and a blocking finding (for example a task that contains its own gold
 tool name) stops the run.
 
@@ -163,10 +163,12 @@ agentgauge init --out .
 # static check of the server itself (no LLM); reports name_collision and other findings
 agentgauge lint path/to/your_server.py
 
-# single run with the mock provider: no inference needed, runs the audit on your tasks
+# audit only, no inference: runs the schema audit on your tasks, then exits 2 (--mock never
+# produces a verdict)
 agentgauge eval path/to/your_server.py --tasks agentgauge_tasks.json --mock
 
-# compare two variants on your tasks (needs an agent model, or --mock / --replay-before / --replay-after)
+# compare two variants on your tasks (needs an agent model, or --replay-before / --replay-after;
+# --mock is refused)
 agentgauge diff before_server.py after_server.py --tasks agentgauge_tasks.json
 ```
 
