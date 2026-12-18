@@ -161,5 +161,5 @@ DEGENERATE for a null test: 597/720 task pools have zero variance (all trials id
 ## Inputs
 
 - rows: `evals\fixtures\recalibration_seedfix\rows.ndjson` sha256 `dd349057f781f52b068ff9772bcf9d7856c112f7fc2dfcf04a26353f959ba7b0`
-- old: `evals\fixtures\predictive_validity\results_raw.json` sha256 `7d7c0caa02e8c17e800eed3c14b1a101eb53e82b8d8a2e156bdaefd61a87dd33`
+- old: `evals\fixtures\predictive_validity\results_raw.json` sha256 `3df08294644d1b05662d7c3c40942a5e692f922c6da3e1ff41cb79f92c6d0351`
 - run_status: `evals\fixtures\recalibration_seedfix\run_status.json` sha256 `3450be6ec81cad29c10b904e25b28a27ff86222152e0c1e8d038a9f797fa5f57`
