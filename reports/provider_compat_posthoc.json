@@ -1441,9 +1441,9 @@
     "before_reproduces_original_report": true,
     "catalog_files_combined_sha256": "051eb02c2de01590d30abf1f8f621dfeba05e7f86a1b4f48d9ba06ff0a3935bb",
     "catalog_files_count": 24,
-    "date": "2026-10-30",
-    "head_at_run": "33ec49121e2229b947092b3a662d595a95b78893",
-    "rule_file_sha256": "44c6ac3be41057af153b489e82c0ee0883007b49cb2933fe9c6f0845fd82b105",
+    "date": "2026-12-18",
+    "head_at_run": "fe3426db947105d6970ec7d0a2ae3aa6a481d713",
+    "rule_file_sha256": "1c95cbadaf691c71b18d8f0039399d10f94643ce9de571ff5a5f45e36118a3dc",
     "script_sha256": "743b7a270a8933af0e8c0311125d16b225ce02bb9e8e5a0abe247101e0ed9481"
   },
   "secondary_after": {

@@ -8,8 +8,8 @@ Zero-LLM, aggregate-only: no model or network call was made, and this report con
 
 ## Provenance
 
-- Date: 2026-10-30
-- Rule file sha256 `44c6ac3be41057af153b489e82c0ee0883007b49cb2933fe9c6f0845fd82b105`; run at HEAD `33ec49121e2229b947092b3a662d595a95b78893` (`agentgauge/` tree dirty: False).
+- Date: 2026-12-18
+- Rule file sha256 `1c95cbadaf691c71b18d8f0039399d10f94643ce9de571ff5a5f45e36118a3dc`; run at HEAD `fe3426db947105d6970ec7d0a2ae3aa6a481d713` (`agentgauge/` tree dirty: False).
 - Script sha256 (LF-normalised): `743b7a270a8933af0e8c0311125d16b225ce02bb9e8e5a0abe247101e0ed9481`
 - Original report reproduced exactly by the unchanged checks: **True** (validation and prevalence blocks compared with `provider_compat_validation.json`).
 - Input files: same private files and hashes as the original report (`provider_compat_validation.md`, Provenance).

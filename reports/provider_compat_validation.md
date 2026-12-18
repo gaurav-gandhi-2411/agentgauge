@@ -4,8 +4,8 @@ Zero-LLM, aggregate-only: no model or network call was made, and this report con
 
 ## Provenance
 
-- Date: 2026-10-30
-- Rule code: `agentgauge/provider_compat.py` last changed in commit `9c3090158ca207bcebf64e4b32d8562c635c7ab1`; file sha256 `664d09b6d7270463104e30b9e0219e4a2b322a3fad049c990263123ead8d3ba1`; study run at HEAD `336f69ea3a45e6807ddb1f0724adcdf58ac9690c` (working tree dirty: False).
+- Date: 2026-12-18
+- Rule code: `agentgauge/provider_compat.py` last changed in commit `4cdfd1d376aa5c493cbb6e5a2ff93b2464a01cb8`; file sha256 `1c95cbadaf691c71b18d8f0039399d10f94643ce9de571ff5a5f45e36118a3dc`; study run at HEAD `fe3426db947105d6970ec7d0a2ae3aa6a481d713` (working tree dirty: False).
 - Study script sha256: `ea723ff9d4c44ed3fd32309c37b78ff822ae2666bceee7e79a1ba9b86c965305`
 - Input file sha256 (private data; hashes only):
   - vertex_probe (f1_schema_probe.jsonl): `bf642d4f333154ebdee6f8b337cf4b1749bccb76dc130825193e4c651ee2020b`
