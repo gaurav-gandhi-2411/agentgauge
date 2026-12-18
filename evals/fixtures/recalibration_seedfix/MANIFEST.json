@@ -15,7 +15,8 @@
   },
   "script": {
     "path": "scripts/recalibration_analyze.py",
-    "sha256": "99f5a19cc1ba47bc9c2bc8e20e83a5873c1fbe2268ff90395228d7a7385105d4"
+    "commit": "5782311a57aac8db7263866d286e7f3cc1ef396b",
+    "sha256": "405f1cf97b898d7b36e8ca51e4f4efc52b4bd1e0867c5efc438953679535f495"
   },
-  "notes": "2026-12-18: hashes of inputs.old and script re-recorded. The original values (old 7d7c0caa..., script dc2c3349...) were sha256 of the Windows autocrlf working-copy bytes (CRLF), not of the committed LF blobs. old: same content, line endings only. script: dc2c3349... is the CRLF form of scripts/recalibration_analyze.py at 5782311; daac0eb later changed one ICC comparison to math.isclose (no output change). Hashes below are over LF bytes (CRLF folded to LF). results.json re-run offline on 2026-12-18: identical except wall-clock seconds."
+  "notes": "2026-12-18: the committed results were produced by scripts/recalibration_analyze.py at commit 5782311; script.sha256 is the sha256 of that version's LF blob (git show 5782311:scripts/recalibration_analyze.py). The value recorded originally, dc2c3349..., was the CRLF working-copy hash of that same version. inputs.old.sha256 was likewise re-recorded over LF bytes (old value 7d7c0caa... was the CRLF form of the same file). The script was edited later (daac0eb: ICC control comparison == changed to math.isclose; f453a35: comment only); the current version was re-run on 2026-12-18 and reproduces every number in results.json (only wall-clock seconds differ)."
 }

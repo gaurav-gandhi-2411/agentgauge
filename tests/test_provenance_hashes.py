@@ -1,10 +1,11 @@
 """Recorded provenance sha256 values must match the committed bytes they name.
 
-Surface covered (narrow, by design): the three provenance records that were found stale on
-2026-12-18 -- recalibration_seedfix/MANIFEST.json (``inputs.old``, ``script``) and
-exp1_server_frame.json (``candidate_list_sha256``).  Not covered: other recorded hashes
-(rows/run_status are stored byte-exact via .gitattributes ``-text``) and results.json/results.md
-copies of the same values.
+Surface covered (narrow, by design): recalibration_seedfix/MANIFEST.json `inputs.old` and
+exp1_server_frame.json `candidate_list_sha256` are compared to the committed bytes. For
+MANIFEST `script` only the shape is checked (repo-relative existing path, 40-hex commit, 64-hex
+sha256): that hash pins the producing commit 5782311, not the current file. Not covered: other
+recorded hashes (rows/run_status are stored byte-exact via .gitattributes ``-text``),
+results.json/results.md copies, and the script hash against git history.
 
 Hashes are over LF-normalised bytes, so the check passes on Windows autocrlf checkouts (CRLF
 working copy) and on Linux CI alike.
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,10 +39,15 @@ def test_manifest_old_corpus_hash_matches_file() -> None:
     assert old["sha256"] == _lf_sha256(rel)
 
 
-def test_manifest_script_hash_matches_file_and_path_is_repo_relative() -> None:
+def test_manifest_script_pin_is_repo_relative_and_names_a_commit() -> None:
+    # script.sha256 pins the version at script.commit that produced results.json; it is NOT
+    # compared to the current file, which has been edited since. Verifying it needs git history
+    # (not available in a shallow CI checkout), so only the shape is checked here.
     script = _manifest()["script"]
     assert script["path"] == "scripts/recalibration_analyze.py"
-    assert script["sha256"] == _lf_sha256(script["path"])
+    assert (ROOT / script["path"]).is_file()
+    assert re.fullmatch(r"[0-9a-f]{40}", script["commit"])
+    assert re.fullmatch(r"[0-9a-f]{64}", script["sha256"])
 
 
 def test_exp1_frame_candidate_list_hash_matches_file() -> None:
