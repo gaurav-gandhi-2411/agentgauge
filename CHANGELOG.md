@@ -12,6 +12,22 @@ re-measured here; their provenance is in `reports/` at each tag.
 
 ## [Unreleased]
 
+### Added (provider-compat lint)
+
+- **Added (opt-in):** `agentgauge lint --provider-compat`, a zero-LLM rule family
+  (`provider_compat_tool_name`, `_schema_depth`, `_ref`, `_schema_size`, `_tool_count`) that flags
+  schema properties that Google's Gemini/Vertex docs describe as limited or unsupported
+  (informational only; it does not predict rejection: in a private validation the ADVISORY tier
+  caught 1 of 5 observed rejections, `reports/provider_compat_validation.md` line 71). ADVISORY/INFO only:
+  off by default, never fails CI, no existing rule, count or score changes. The size note is a
+  heuristic with no published threshold; see the README subsection for evidence and limits.
+- **Added (opt-in, own flag):** `agentgauge lint --provider-compat --provider-compat-attributes`
+  adds `provider_compat_unsupported_attribute`: ONE INFO summary line per catalog (count of schema
+  keywords outside Vertex's documented supported list, plus the top 3 by count). Off by default,
+  including under `--provider-compat`, because it fires on most real catalogs at low precision;
+  `--provider-compat-attributes` alone is a usage error. `lint_provider_compat()` gained
+  `include_attributes=False` for the same reason.
+
 Branch `fix/integrity-hygiene` (not yet merged) changes the package, `pyproject.toml` and the README;
 the entries below it are the commits already on `main` since 0.5.3 (documentation, CI and
 dependency-lockfile updates only).
