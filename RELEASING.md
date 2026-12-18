@@ -23,12 +23,14 @@ steps lived only in whoever ran them last time. Written after running the flow f
    `cost_ceiling_usd: .inf`, silently contradicting the other three adapters' finite default —
    found in a cross-repo audit, not by anyone re-checking the example files against the code
    they're meant to demonstrate.
-4. **Every version pin in the papers and their submission docs is re-checked against the
-   version this release is about to publish.** Real incident (BL2): `docs/paper2/main.tex`'s
-   reproduction-instructions appendix and `docs/paper2/SUBMISSION.md`'s code-availability
+4. **Every version pin in any paper or submission doc is re-checked against the
+   version this release is about to publish.** Real incident (BL2): the paper-2 draft's
+   reproduction-instructions appendix and its submission doc's code-availability
    section both still cited `agentgauge-harness==0.5.2` after `0.5.3` had already shipped --
    found in a cross-repo audit, not by anyone re-checking the papers against the version they
-   were published from. Grep both papers' `.tex` files and `docs/paper2/SUBMISSION.md` for
+   were published from. Both drafts were removed from `main` on 2026-12-18 (see
+   `docs/paper/README.md`, `docs/paper2/README.md`), so this check applies only if a paper
+   or submission doc is reintroduced: grep its `.tex`/submission files for
    `agentgauge-harness==` and `agentgauge==` before every tag.
 5. **Commit and open a PR.** CI (`verify`/`hygiene`/`pip-audit`) runs against the version-bumped
    code. Merge once green — never self-merge.
