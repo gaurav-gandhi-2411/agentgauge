@@ -1,0 +1,91 @@
+{
+  "api_show_context_length": {
+    "key": "gemma2.context_length",
+    "value": 8192
+  },
+  "case1_small_prompt": {
+    "chat_calls": 1,
+    "error_message": null,
+    "lower_bound_tokens": 12,
+    "num_ctx_sent": 4096,
+    "ok": true,
+    "options_sent": {
+      "num_ctx": 4096,
+      "seed": 42
+    },
+    "prompt_chars": 42,
+    "prompt_eval_count": 20,
+    "prompt_utf8_bytes": 42,
+    "raised": null,
+    "requested_num_ctx": 4096,
+    "show_calls_in_case": 1,
+    "upper_estimate_tokens": 56
+  },
+  "case2_catalog_26000_chars": {
+    "chat_calls": 1,
+    "clamped": true,
+    "error_message": null,
+    "lower_bound_tokens": 4345,
+    "num_ctx_sent": 8192,
+    "ok": true,
+    "options_sent": {
+      "num_ctx": 8192,
+      "seed": 42
+    },
+    "prompt_chars": 26032,
+    "prompt_eval_count": 6900,
+    "prompt_utf8_bytes": 26041,
+    "raised": null,
+    "requested_num_ctx": 16384,
+    "show_calls_in_case": 0,
+    "upper_estimate_tokens": 8722
+  },
+  "case3_catalog_52000_chars": {
+    "chat_calls": 0,
+    "error_message": "Ollama model 'gemma2:9b' has a maximum context of 8192 tokens, but this prompt is at least 8680 tokens (a lower bound) plus 256 reserved for the reply, so it cannot fit and would be silently truncated. Shorten the tool catalog or use a model with a larger context window.",
+    "lower_bound_tokens": 8680,
+    "num_ctx_sent": null,
+    "ok": false,
+    "options_sent": null,
+    "prompt_chars": 52032,
+    "prompt_eval_count": null,
+    "prompt_utf8_bytes": 52052,
+    "raised": "OllamaTruncationError",
+    "requested_num_ctx": 32768,
+    "show_calls_in_case": 0,
+    "upper_estimate_tokens": 17392
+  },
+  "case4_api_show_calls": {
+    "instance_a_cases_1_to_3": 1,
+    "instance_b_chats": [
+      {
+        "num_ctx_sent": 4096,
+        "ok": true,
+        "show_calls_in_case": 1
+      },
+      {
+        "num_ctx_sent": 4096,
+        "ok": true,
+        "show_calls_in_case": 0
+      },
+      {
+        "num_ctx_sent": 4096,
+        "ok": true,
+        "show_calls_in_case": 0
+      }
+    ],
+    "instance_b_three_chats": 1
+  },
+  "decoding": {
+    "note": "provider sends options.seed and options.num_ctx only; temperature is the Modelfile/server default (not forced to 0)",
+    "seed": 42
+  },
+  "expectations_failed": [],
+  "fixture": "evals/fixtures/exp1_mirrors/taylorwilsdon-google_workspace_mcp.json",
+  "generated_at_utc": "2026-12-17T12:22:56Z",
+  "generated_by": "scripts/ollama_numctx_live_check.py",
+  "git_head_sha": "cac6394392e62206115eba9667e52e2a2001fe7c",
+  "model": "gemma2:9b",
+  "ollama_version": "0.40.12",
+  "unload_status_code": 200
+}
