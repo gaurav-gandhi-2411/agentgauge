@@ -47,6 +47,7 @@ from agentgauge.harness import (
     diff_from_trials,
 )
 from agentgauge.linter import LintReport, lint_tool_set
+from agentgauge.provider_compat import lint_provider_compat
 from agentgauge.provider_config import create_provider, load_provider_config
 from agentgauge.providers import MockProvider, OllamaProvider, Provider, ProviderUnreachableError
 from agentgauge.replay import (
@@ -61,6 +62,7 @@ from agentgauge.replay import (
 from agentgauge.report import render_html, render_json_stable, render_text
 from agentgauge.runner import RunResult, run_tasks
 from agentgauge.scorer import score_all
+from agentgauge.task_spec import TaskSpecReport, check_task_file
 from agentgauge.tasks import Task
 
 # Model the judge rubric was calibrated against. Scores are model-specific:
@@ -1163,6 +1165,44 @@ async def _eval_async(
         raise typer.Exit(1)
 
 
+def _spec_report_payload(spec: TaskSpecReport) -> dict[str, Any]:
+    return {
+        "n_tasks": spec.n_tasks,
+        "n_tasks_flagged": spec.n_tasks_flagged,
+        "findings": [
+            {
+                "task_index": i,
+                "check": v.check,
+                "severity": v.severity.value,
+                "tool_name": v.tool_name,
+                "detail": v.detail,
+            }
+            for i, vs in spec.by_task
+            for v in vs
+        ],
+    }
+
+
+def _print_spec_report(spec: TaskSpecReport, console: Console) -> None:
+    """Task text and tool names come from the user's files / a server: escape before printing."""
+    if not spec.by_task:
+        console.print(f"[green]Task specification: no findings in {spec.n_tasks} task(s).[/green]")
+        return
+    if spec.n_tasks_flagged:
+        console.print(
+            f"[bold yellow]Task specification: {spec.n_tasks_flagged}/{spec.n_tasks} task(s) may "
+            "be underspecified (ADVISORY, heuristic, does not fail CI):[/bold yellow]"
+        )
+    else:
+        console.print("[bold]Task specification notes (INFO only):[/bold]")
+    for i, vs in spec.by_task:
+        for v in vs:
+            console.print(
+                f"  [yellow]![/yellow] task {i} {escape('[' + v.check + ']')} "
+                f"{escape(v.tool_name)}: {escape(v.detail)}"
+            )
+
+
 @app.command()
 def lint(
     target: Annotated[str, typer.Argument(help="Path to MCP server script, or HTTP/SSE URL")],
@@ -1171,6 +1211,35 @@ def lint(
     ] = False,
     json_output: Annotated[
         bool, typer.Option("--json", help="Machine-readable JSON output")
+    ] = False,
+    tasks_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--tasks",
+            help="Opt in: also flag tasks in this tasks file that look underspecified "
+            "(ADVISORY only; never changes the exit code)",
+        ),
+    ] = None,
+    provider_compat: Annotated[
+        bool,
+        typer.Option(
+            "--provider-compat",
+            help=(
+                "Also check schemas against documented Gemini/Vertex function-calling limits "
+                "(ADVISORY/INFO only, never fails CI; off by default)"
+            ),
+        ),
+    ] = False,
+    provider_compat_attributes: Annotated[
+        bool,
+        typer.Option(
+            "--provider-compat-attributes",
+            help=(
+                "Requires --provider-compat. Adds ONE INFO summary line per catalog counting "
+                "schema keywords outside Vertex's documented supported list, with the top 3. "
+                "Noisy (fires on most real catalogs), so off by default"
+            ),
+        ),
     ] = False,
 ) -> None:
     """Deterministic schema-consistency + name-collision linter. No LLM calls.
@@ -1185,17 +1254,48 @@ def lint(
     reports/v2_1_severity_gate.md for measured precision/recall/false-alarm rate
     and reports/v2_3_task2_retiering.md for the causal-impact-based re-tiering.
     """
-    _run(_lint_async(target, show_info=show_info, json_output=json_output))
+    if provider_compat_attributes and not provider_compat:
+        raise typer.BadParameter(
+            "--provider-compat-attributes requires --provider-compat",
+            param_hint="--provider-compat-attributes",
+        )
+    _run(
+        _lint_async(
+            target,
+            show_info=show_info,
+            json_output=json_output,
+            tasks_file=tasks_file,
+            provider_compat=provider_compat,
+            provider_compat_attributes=provider_compat_attributes,
+        )
+    )
 
 
-async def _lint_async(target: str, *, show_info: bool, json_output: bool) -> None:
+async def _lint_async(
+    target: str,
+    *,
+    show_info: bool,
+    json_output: bool,
+    tasks_file: Path | None = None,
+    provider_compat: bool = False,
+    provider_compat_attributes: bool = False,
+) -> None:
     console = Console()
     client, ctx, _ = await _connect(target)
     try:
         info = await client.introspect()
         report = lint_tool_set(info.tools)
+        spec_report = (
+            check_task_file(_load_tasks_file(tasks_file), list(info.tools))
+            if tasks_file is not None
+            else None
+        )
+        if provider_compat:
+            report.provider_compat_violations = lint_provider_compat(
+                info.tools, include_attributes=provider_compat_attributes
+            )
         if json_output:
-            payload = {
+            payload: dict[str, Any] = {
                 "blocking": [
                     {
                         "check": v.check,
@@ -1228,9 +1328,13 @@ async def _lint_async(target: str, *, show_info: bool, json_output: bool) -> Non
                 "n_info": report.n_info,
                 "flagged": report.flagged,
             }
+            if spec_report is not None:
+                payload["task_specification"] = _spec_report_payload(spec_report)
             typer.echo(json.dumps(payload, indent=2))
         else:
             _print_lint_report(report, console, show_info=show_info)
+            if spec_report is not None:
+                _print_spec_report(spec_report, console)
     finally:
         await cleanup_connection(ctx)
     if report.flagged:

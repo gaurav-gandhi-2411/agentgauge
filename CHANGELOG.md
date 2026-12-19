@@ -12,9 +12,40 @@ re-measured here; their provenance is in `reports/` at each tag.
 
 ## [Unreleased]
 
+### Added (provider-compat lint)
+
+- **Added (opt-in):** `agentgauge lint --provider-compat`, a zero-LLM rule family
+  (`provider_compat_tool_name`, `_schema_depth`, `_ref`, `_schema_size`, `_tool_count`) that flags
+  schema properties that Google's Gemini/Vertex docs describe as limited or unsupported
+  (informational only; it does not predict rejection: in a private validation the ADVISORY tier
+  caught 1 of 5 observed rejections, `reports/provider_compat_validation.md` line 71). ADVISORY/INFO only:
+  off by default, never fails CI, no existing rule, count or score changes. The size note is a
+  heuristic with no published threshold; see the README subsection for evidence and limits.
+- **Added (opt-in, own flag):** `agentgauge lint --provider-compat --provider-compat-attributes`
+  adds `provider_compat_unsupported_attribute`: ONE INFO summary line per catalog (count of schema
+  keywords outside Vertex's documented supported list, plus the top 3 by count). Off by default,
+  including under `--provider-compat`, because it fires on most real catalogs at low precision;
+  `--provider-compat-attributes` alone is a usage error. `lint_provider_compat()` gained
+  `include_attributes=False` for the same reason.
+
 Branch `fix/integrity-hygiene` (not yet merged) changes the package, `pyproject.toml` and the README;
 the entries below it are the commits already on `main` since 0.5.3 (documentation, CI and
 dependency-lockfile updates only).
+
+### Added on `feat/lint-task-specification`
+
+- **`agentgauge lint --tasks FILE` (opt-in, ADVISORY, never changes the exit code).** Zero-LLM
+  heuristics (`agentgauge/task_spec.py`) flag tasks that look underspecified: unstated required
+  argument, unquoted free-text argument, wrapper-object argument, near-duplicate tool description.
+  Validation is in `reports/task_specification_validation.md` (post-hoc, in-sample) and
+  `reports/task_specification_prospective.json` (pre-registered).
+  **The wrapper-object check (`task_spec_wrapper_object_arg`) is advisory with measured limits:**
+  prospective precision 0.989 [0.950, 1.000] (prospective.json:14), recall 0.121 [0.020, 0.256]
+  (prospective.json:15), flagged on 5 of 20 held-out servers (prospective.json:17-18); generalisation
+  beyond those 5 servers is not established.
+- **A near-duplicate tool-name task check was built and removed before release** (not carried
+  forward as an advisory). The regenerated validation report no longer contains it. The existing
+  `name_collision` lint rule is unaffected.
 
 ### Changed on `feat/diff-save-trials`
 

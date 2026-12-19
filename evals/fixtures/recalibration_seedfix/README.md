@@ -10,7 +10,7 @@ Re-measurement of the harness calibration with a **distinct sampler seed per (ta
 | `output_diversity.json` | `scripts/recalibration_output_diversity.py`: of the zero-variance groups, identical vs differing tool calls. |
 | `zero_variance_audit.json` | `scripts/recalibration_zero_variance_audit.py`: the selected-tool-differs and arguments-differ groups, constraint coverage, a seeded sample of 10. |
 | `decoding_temperature_check.json` | `scripts/verify_decoding_temperature.py`: logged request body, sampler control, 10 tasks x 10 seeds. |
-| `MANIFEST.json` | sha256 of the analysis inputs and script. |
+| `MANIFEST.json` | sha256 of the analysis inputs and script. The `old` and `script` hashes were re-recorded 2026-12-18 over LF bytes (the originals were CRLF working-copy hashes; see its `notes`). `results.json`/`results.md` carry the `old` hash too, updated to match. A re-run on a Windows autocrlf checkout will record CRLF hashes for non-`-text` files. |
 
 ## How `rows.ndjson` was produced
 

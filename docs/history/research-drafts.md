@@ -4,12 +4,15 @@
 keeps the README's former description of the first draft so nothing is lost, with the statements
 that a 2026-10 audit found false or unsupported corrected or marked. It makes no new result claims.
 
-Sources (both in this repository):
+Sources (both removed from `main` on 2026-12-18 as superseded; `docs/paper/` and `docs/paper2/`
+now hold only a README naming the last commit that contained each):
 
 - Draft 1, "Tool-Description Quality Is Not One Axis: A Regime Analysis of Where It Helps and Where It
-  Backfires": `docs/paper/paper.md` (canonical), LaTeX mirror and PDF in `docs/paper/latex/`.
+  Backfires": `paper.md` (canonical), LaTeX mirror and PDF in `latex/`, as of
+  [`615d8c2`](https://github.com/gaurav-gandhi-2411/agentgauge/tree/615d8c2c52bb45d374964d6d58189b843584a3ad/docs/paper).
 - Draft 2, a methods paper on power analysis, measurement-artifact screening and a falsification
-  record for tool-description evaluation: `docs/paper2/main.tex`, PDF `docs/paper2/main.pdf`.
+  record for tool-description evaluation: `main.tex`, PDF `main.pdf`, as of
+  [`82c09e0`](https://github.com/gaurav-gandhi-2411/agentgauge/tree/82c09e07925788ea7badd33575ef1a2da25e43ed/docs/paper2).
 
 There is no arXiv identifier for either draft. (The README formerly carried the placeholder
 `arXiv:XXXX.XXXXX`; it has been removed.)
@@ -61,8 +64,9 @@ credentials); that is a code check, not a reproduction of the experiments.
 
 ### Building the PDF
 
-`docs/paper/paper.md` is the canonical source; `docs/paper/latex/` is a maintained mirror (CI fails if
-a commit changes one without the other):
+Historical: `docs/paper/paper.md` was the canonical source and `docs/paper/latex/` a mirror. Both were
+removed from `main` on 2026-12-18; to build the PDF, check out `615d8c2` first (the paper/LaTeX sync CI
+check was removed with them):
 
 ```bash
 export PATH="$HOME/.local/tectonic:$PATH"
