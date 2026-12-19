@@ -68,24 +68,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 REPORTS_DIR = ROOT / "reports"
-PROVENANCE_MD = ROOT / "docs" / "paper2" / "provenance.md"
+# docs/paper/ and docs/paper2/ (the two superseded drafts, including paper2's provenance.md
+# ledger and SUBMISSION.md) were removed from main on 2026-12-18; each now holds only a
+# short README. The ledger is therefore no longer a flagged-value source, and the drafts'
+# .tex/SUBMISSION.md are no longer scanned. The two stub READMEs stay in the scan so a
+# superseded number cannot be quietly restated there.
 
-PAPER2_MAIN = ROOT / "docs" / "paper2" / "main.tex"
-PAPER1_MAIN = ROOT / "docs" / "paper" / "latex" / "main.tex"
-PAPER1_BODY = ROOT / "docs" / "paper" / "latex" / "body_content.tex"
-PAPER1_ABSTRACT = ROOT / "docs" / "paper" / "latex" / "abstract_body.tex"
-
-# Every file that restates a paper number, not just the papers' own .tex
-# source -- BH1.1's extension. A restatement in any of these is exactly as
-# capable of drifting as a restatement inside the paper itself.
+# Every file that restates a paper number -- BH1.1's extension. A restatement in any of
+# these is exactly as capable of drifting as a restatement inside a paper.
 RESTATEMENT_SCAN_FILES = [
-    PAPER2_MAIN,
-    PAPER1_MAIN,
-    PAPER1_BODY,
-    PAPER1_ABSTRACT,
-    ROOT / "docs" / "paper2" / "SUBMISSION.md",
     ROOT / "docs" / "paper2" / "README.md",
-    ROOT / "docs" / "paper" / "latex" / "README.md",
+    ROOT / "docs" / "paper" / "README.md",
     ROOT / "README.md",
 ]
 
@@ -93,15 +86,8 @@ RESTATEMENT_SCAN_FILES = [
 # every place in the repo that explicitly asserts a verbatim copy of a
 # paper's abstract. Add a row here the day a new one is written; the
 # coverage-transparency scan below is the backstop for the day someone
-# forgets to.
-ABSTRACT_VERBATIM_CLAIMS = [
-    {
-        "claiming_file": ROOT / "docs" / "paper2" / "SUBMISSION.md",
-        "section_start": "## Abstract",
-        "section_end": "## arXiv categories",
-        "source_file": PAPER2_MAIN,
-    },
-]
+# forgets to. Empty since the only claim (paper2/SUBMISSION.md) was removed.
+ABSTRACT_VERBATIM_CLAIMS: list[dict] = []
 
 # Markers a report/ledger uses, in this repo's own real usage, to flag a
 # value as not-current. Built from the actual incident, not guessed --
@@ -133,8 +119,6 @@ def find_flagged_values() -> dict[str, list[tuple[str, int, str]]]:
     flagged: dict[str, list[tuple[str, int, str]]] = {}
 
     sources = list(REPORTS_DIR.glob("*.md"))
-    if PROVENANCE_MD.exists():
-        sources.append(PROVENANCE_MD)
 
     for path in sources:
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -172,76 +156,6 @@ def check_restatement_leaks(
 # a line number, which drifts) and must carry a justification. An entry that
 # matches no current leak fails the check, so the list cannot silently rot.
 ALLOWLIST: list[dict[str, str]] = [
-    {
-        "file": "docs/paper2/main.tex",
-        "value": "58.33%",
-        "fragment": "superseded by SS0.3's terminal 58.33% figure",
-        "why": "PROV comment citing 58.33% as the CURRENT corrected value "
-        "(reports/v0_5_mde_discrepancy.md:175); 'superseded' refers to the 100%/75.00% figures.",
-    },
-    {
-        "file": "docs/paper2/main.tex",
-        "value": "58.33%",
-        "fragment": "see SS0.3/SS6.2 for the terminal 58.33% figure",
-        "why": "PROV comment pointing at the current corrected value "
-        "(reports/v0_5_mde_discrepancy.md:175).",
-    },
-    {
-        "file": "docs/paper2/main.tex",
-        "value": "13.3",
-        "fragment": "($-13.3$pp, CI $[-40.8,+14.1]$)",
-        "why": "llama3.1:8b corrected effect, verified in "
-        "reports/v2_3_task1_advisory_audit.md:112; "
-        "a different quantity than the erroneous '-13.3 to -40.0pp' range.",
-    },
-    {
-        "file": "docs/paper2/main.tex",
-        "value": "13.3",
-        "fragment": "at $-13.3$pp to $-28.9$pp (gemma2:9b",
-        "why": "KNOWN-STALE, disclosed: docs/paper2 is a superseded draft left uncorrected "
-        "(docs/paper2/README.md:3-5), which lists this pooled range as false (README.md:38-41); "
-        "current figures: evals/fixtures/type_enum_contradiction_clustered.json.",
-    },
-    {
-        "file": "docs/paper2/main.tex",
-        "value": "13.3",
-        "fragment": "qwen2.5:7b $-13.3$pp, $n=45$/model)",
-        "why": "KNOWN-STALE, disclosed: the pooled n=45 qwen2.5:7b figure behind the withdrawn "
-        "range; docs/paper2 is a superseded draft (docs/paper2/README.md:3-5, 38-41).",
-    },
-    {
-        "file": "docs/paper2/main.tex",
-        "value": "13.3",
-        "fragment": "corrected replacement for an earlier, erroneous",
-        "why": "Erratum note that names the superseded range as superseded.",
-    },
-    {
-        "file": "docs/paper2/main.tex",
-        "value": "13.3",
-        "fragment": "original 13.3--28.9pp band",
-        "why": "Injected-effect design band of the attribution benchmark "
-        "(reports/v0_5_mde_discrepancy.md:145), derived from the since-withdrawn pooled range; "
-        "docs/paper2 is a superseded draft (docs/paper2/README.md:3-5).",
-    },
-    {
-        "file": "docs/paper2/SUBMISSION.md",
-        "value": "58.33%",
-        "fragment": "corrected to 58.33%",
-        "why": "58.33% is the corrected current value (reports/v0_5_mde_discrepancy.md:190).",
-    },
-    {
-        "file": "docs/paper2/README.md",
-        "value": "13.3",
-        "fragment": '"-13.3 to -28.9 pp type_enum_contradiction"',
-        "why": "Quotes the paper's pooled-range claim in order to refute it (the list of known "
-        "false claims); see evals/fixtures/type_enum_contradiction_clustered.json.",
-    },
-    {
-        "file": "docs/paper2/README.md",
-        "value": "13.3",
-        "fragment": "(-13.3 pp, CI [-40.8, +14.1])",
-        "why": "llama3.1:8b corrected effect (reports/v2_3_task1_advisory_audit.md:112).",
-    },
     {
         "file": "README.md",
         "value": "13.3",
@@ -407,8 +321,6 @@ def check_inline_quotes() -> list[dict]:
     quoted text can't be found in the cited source file."""
     mismatches = []
     sources = list(REPORTS_DIR.glob("*.md"))
-    if PROVENANCE_MD.exists():
-        sources.append(PROVENANCE_MD)
 
     for path in sources:
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -500,7 +412,7 @@ def main() -> int:
     flagged = find_flagged_values()
     print(
         f"[1/3] Found {len(flagged)} distinct flagged (marked-superseded) numeric value(s) "
-        f"across {REPORTS_DIR.relative_to(ROOT)}/*.md and {PROVENANCE_MD.relative_to(ROOT)}."
+        f"across {REPORTS_DIR.relative_to(ROOT)}/*.md."
     )
     for value, sites in sorted(flagged.items()):
         print(f"      {value}  (flagged at {len(sites)} site(s), e.g. {sites[0][0]}:{sites[0][1]})")
