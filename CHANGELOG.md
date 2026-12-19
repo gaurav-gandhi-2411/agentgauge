@@ -34,6 +34,19 @@ dependency-lockfile updates only).
   Behaviour change: replay + server paths used to ignore the paths; they are now validated and
   introspected (no model needed).
 
+### Changed on `feat/pytest-plugin`
+
+- **pytest plugin (`agentgauge.pytest_plugin`, auto-loaded via the `pytest11` entry point).**
+  Fixture `agentgauge_diff(replay_before=, replay_after=, [before_server=, after_server=, tasks=])`
+  and helper `assert_no_regression(result)` map a replay-pair verdict to a test outcome:
+  regression fails, improvement/no_change pass, insufficient_sensitivity/ceiling/floor skip with the
+  reason (or fail with `--agentgauge-inconclusive=fail`), and a blocking audit finding, stale or
+  unreadable replay, or unreachable server always fails. Registers the `agentgauge` marker and
+  prints a terminal-summary line counting skipped verdicts. No model is ever called; `--agentgauge-live`
+  is reserved and live runs are not implemented. New public `replay.staleness_problems`
+  (the CLI's staleness comparison, extracted; CLI behaviour unchanged). Opt out with
+  `-p no:agentgauge`.
+
 ### Changed on `fix/integrity-hygiene`
 
 - **Per-trial seeds and `--seed` (4c3ba84, 26be3ab).** `run_tasks` passed no seed, so every repeat
