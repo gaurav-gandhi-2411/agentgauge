@@ -158,8 +158,6 @@ class TestDiffCostAccounting:
             app,
             [
                 "diff",
-                "unused_before.py",
-                "unused_after.py",
                 "--replay-before",
                 str(replay_before),
                 "--replay-after",
@@ -182,8 +180,6 @@ class TestDiffCostAccounting:
             app,
             [
                 "diff",
-                "unused_before.py",
-                "unused_after.py",
                 "--replay-before",
                 str(replay_before),
                 "--replay-after",
@@ -280,8 +276,7 @@ class TestDiffSingleTrialVerdict:
         after = self._one_trial(tmp_path, "a.json", 0.6)
         return CliRunner().invoke(
             app,
-            ["diff", "x.py", "y.py", "--replay-before", str(before), "--replay-after", str(after)]
-            + extra,
+            ["diff", "--replay-before", str(before), "--replay-after", str(after)] + extra,
         )
 
     def test_text_output_names_the_verdict(self, tmp_path: Path) -> None:

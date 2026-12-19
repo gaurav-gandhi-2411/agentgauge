@@ -130,6 +130,54 @@ agentgauge diff before_server.py after_server.py --tasks agentgauge_tasks.json
 - **Legacy:** `scan`, `fix`, `ci`, `try` are the v1 eight-axis score, which did not predict task
   success in this project's own study; unsupported surface.
 
+**Record once, gate in CI with no model.** `--save-before`/`--save-after` (and `eval --save`) write
+the live trials as a replay file that also records the model, seed, tasks-file hash and a hash of
+the server's tool schemas. Pass the server paths alongside the replays in CI and `diff` exits 2 if a
+tool description or schema changed since recording (re-record, or `--allow-stale-replay` to
+override). `eval --replay` runs the same check against its target. The hash covers each tool's
+name, description and `inputSchema` (not `outputSchema` or annotations). The tasks-file hash is
+compared only when `--tasks` is also passed, and it is byte-exact, so reformatting the file counts as a
+change. Older bare-list replay files still load, with a "no provenance" warning.
+
+```bash
+agentgauge diff before.py after.py --tasks agentgauge_tasks.json \
+  --save-before before.json --save-after after.json          # live, once; commit both files
+agentgauge diff before.py after.py --tasks agentgauge_tasks.json \
+  --replay-before before.json --replay-after after.json      # CI: no model needed
+```
+
+**GitHub Action.** This repo's root `action.yml` is a composite action that gates a pull request on committed replay
+files: no model, no GPU, no secrets, and `permissions: contents: read` is enough. Record once
+locally with `--save-before/--save-after`, commit the two files, then:
+
+```yaml
+jobs:
+  agentgauge:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: gaurav-gandhi-2411/agentgauge@<ref>   # pin a commit SHA
+        with:
+          replay-before: replays/before.json
+          replay-after: replays/after.json
+          # Optional: with both servers set, a replay recorded against a different tool schema
+          # fails the step instead of being trusted.
+          before-server: servers/before.py
+          after-server: servers/after.py
+```
+
+The step fails on a `regression` verdict by default. `insufficient_sensitivity`, `ceiling` and
+`floor` pass (they mean "not enough evidence", not "worse"); set `fail-on:
+regression,insufficient_sensitivity` to be stricter. An exit 2 from the CLI (stale replay, blocked
+audit, usage error) always fails the step. The result is written to the job summary and to the
+outputs `verdict`, `delta`, `ci-low`, `ci-high` and `exit-code` (GitHub exposes a composite action's outputs only when the step succeeds; on failure the same Markdown is kept at `$RUNNER_TEMP/agentgauge-action/summary.md`). By default the CLI is installed from
+the action's own checkout, so action and CLI versions match; `agentgauge-version` installs a pinned
+PyPI release instead. Other inputs: `tasks`, `allow-stale-replay`, `python-version`. A self-test
+runs the action on ubuntu, macOS and Windows runners (`.github/workflows/action-selftest.yml`). It is
+not published to the GitHub Marketplace; reference it by repository and ref as above.
+
 ## Measured numbers
 
 Each figure names its sample, source file and whether it reproduces without a GPU ("clone" = a
@@ -160,6 +208,63 @@ hand-built mock servers. Source: `evals/fixtures/type_enum_contradiction_cluster
 by `scripts/type_enum_clustered_ci.py` (clone; pure Python, seed 42, 10,000 resamples; `--check`
 verifies the committed file). An earlier README quoted a pooled figure that mixed in a defect type
 with no measurable effect; it is withdrawn.
+
+### Optional: Gemini / Vertex function-calling compatibility (`--provider-compat`)
+
+```bash
+agentgauge lint path/to/your_server.py --provider-compat
+```
+
+Add `--provider-compat-attributes` (valid only together with `--provider-compat`) to also get the
+single unsupported-attribute summary line; without it that check never runs.
+
+An opt-in, zero-LLM, deterministic rule family (`provider_compat_*`). It is **off by default**,
+its findings are ADVISORY/INFO only (they never fail CI and never enter any score), and it
+does not change any existing rule's output.
+
+**These rules are informational only. They do not predict whether a provider will reject a
+catalog.** In our private validation the ADVISORY tier (`any_violation`) caught 1 of 5 observed
+rejections (`reports/provider_compat_validation.md`, line 71), so a clean result does not mean a
+catalog will be accepted and a finding does not mean it will be rejected.
+
+| Finding | Tier | Basis (official docs, fetched 2026-10-29) |
+|---|---|---|
+| `provider_compat_tool_name` | ADVISORY | Vertex: names start with a letter or underscore, use only `a-z A-Z 0-9 _ . -`, max length 64 |
+| `provider_compat_schema_depth` | ADVISORY | Vertex: "The maximum depth of nested schema is 32." (root counted as level 1 - our reading) |
+| `provider_compat_ref` | ADVISORY | Vertex: "`ref` must refer to direct child of `defs`; no external references." The docs write `ref`/`defs` without `$` and also list `$ref`/`$defs` as supported attributes, so the finding says "may need rewriting", not "rejected" |
+| `provider_compat_schema_size` | INFO | Gemini: "For any mode, the API may reject very large or deeply nested schemas." No threshold is published |
+| `provider_compat_array_length` | INFO | Added post-hoc (2026-10-30). Gemini API structured-output page: "Common causes are large maxItems limits (especially on nested arrays)"; Vertex structured-output page lists "long array length limits". Both describe response schemas, not function declarations, and publish no number, so it fires on presence of any `maxItems` and claims nothing about rejection. Caveats: `maxItems` was picked from the documented contributors because the bisection had already implicated it (selection-biased precision), and it adds no coverage beyond `provider_compat_schema_size` (`any_finding` unchanged); see `reports/provider_compat_posthoc.md` |
+| `provider_compat_unsupported_attribute` | INFO, needs `--provider-compat-attributes` | Added post-hoc (2026-10-30). **Off by default, even under `--provider-compat`** (it fires on most catalogs in a held, non-random registry sample and on 20 of the 24 labelled catalogs, with precision 5/20 (post-hoc, in-sample; `reports/provider_compat_posthoc.md`), so it is opt-in on its own flag, which requires `--provider-compat`). ONE summary line per catalog: the count of out-of-list keyword occurrences and the top 3 keywords with counts (ties alphabetical). Vertex function calling: "We support the following attributes: type, nullable, required, format, description, properties, items, enum, anyOf, $ref, and $defs. Remaining attributes are not supported." It claims nothing about rejection (unsupported attributes may be ignored) and encodes no threshold. The Gemini API page gives no such list, only "Only a subset of the OpenAPI schema is supported." |
+| `provider_compat_tool_count` | INFO | Vertex: "ideally keeping the active set to a maximum of 10-20" (fires above 20) |
+
+Sources: <https://docs.cloud.google.com/vertex-ai/generative-ai/docs/multimodal/function-calling>
+and <https://ai.google.dev/gemini-api/docs/function-calling>.
+
+**Evidence behind the size note, and its limits.** In a private study (2026-10-29), Vertex
+`gemini-3.8-flash` in function-calling mode ANY rejected 5 of 24 real MCP server catalogs with
+HTTP 400; `gemini-3.1-pro-preview`, called on 5 of them, rejected 3
+(`reports/provider_compat_validation.md`, line 54). Bisection
+(`reports/provider_compat_ablation.md`) found no single keyword that explained all five
+rejections (post hoc, `maxItems` alone flips one of them:
+`reports/provider_compat_posthoc.md`, line 46), which is consistent with an aggregate
+size/complexity limit. A second probe re-sent the same catalogs after the study's pre-registered
+transform (stripping `minItems`, `maxItems`, `minLength`, `maxLength`, `minimum`, `maximum`,
+`exclusiveMinimum`, `exclusiveMaximum`, `minProperties`, `maxProperties`, `pattern`, `format`,
+`examples`, `$schema`, and inlining local `$ref`) and all 29 of 29 calls were accepted
+(`reports/provider_compat_validation.md`, line 54). That is the transform as a whole: no single
+step of it was shown causal (removing or inlining `$ref` alone was never run). With n=5
+rejections this is a heuristic: the note reports measured counts (properties and validation-only
+keywords) and states that, IF a request is rejected with HTTP 400 "invalid argument",
+the study's transform (stripping them and inlining refs) was accepted in our
+private study, not shown causal step by step. It does not say a catalog is at risk, claims no threshold, and a catalog without
+the note can still be rejected. These findings are informational: in our validation the ADVISORY
+tier (`any_violation`) caught 1 of 5 observed rejections
+(`reports/provider_compat_validation.md`, line 71), so the absence of a finding does not mean a
+catalog will be accepted. (Vertex lists `format` as a supported attribute; it is in
+the stripped set only because that is what was tested.) It is specific to Gemini/Vertex and says
+nothing about other providers.
+
+---
 
 ### Variance, power and false-alarm figures (re-measured with per-trial seeds)
 
@@ -277,6 +382,52 @@ most of them; see
 [`docs/history/research-drafts.md`](https://github.com/gaurav-gandhi-2411/agentgauge/blob/main/docs/history/research-drafts.md).
 History and the per-rule lint measurements (with corrections) are in
 [`docs/history/`](https://github.com/gaurav-gandhi-2411/agentgauge/tree/main/docs/history).
+
+## Gate your test suite (pytest plugin)
+
+Installing the package also installs a pytest plugin (auto-loaded; opt out with
+`-p no:agentgauge`). It turns a recorded before/after replay pair into a test outcome, with no
+model, keys or network (record the pair once with `agentgauge diff --save-before/--save-after`):
+
+```python
+from agentgauge.pytest_plugin import assert_no_regression
+
+def test_descriptions_did_not_regress(agentgauge_diff):
+    result = agentgauge_diff(
+        replay_before="tests/agentgauge/replay_before.json",
+        replay_after="tests/agentgauge/replay_after.json",
+        # Optional: fail if the replays no longer match the server's tool schemas.
+        before_server="servers/before.py",
+        after_server="servers/after.py",
+    )
+    assert_no_regression(result)  # result also has .verdict .delta .ci_lo .ci_hi .message
+```
+
+| Verdict / condition | Outcome |
+|---|---|
+| `regression` | **fail** |
+| `improvement`, `no_change` | pass |
+| `insufficient_sensitivity`, `ceiling`, `floor` | **skip** with the reason (**fail** with `--agentgauge-inconclusive=fail`) |
+| blocking audit finding, stale replay, unreadable replay, unreachable server | **fail**, never skipped |
+
+A skip is not a pass: the terminal summary counts skipped agentgauge verdicts. Mark tests with
+`@pytest.mark.agentgauge` to select them (`-m agentgauge`). Live runs are not supported yet:
+`--agentgauge-live` is reserved, and a live request without it is skipped without calling a model.
+The staleness check only applies to v1 replays (which carry a tool-schema hash); legacy bare-list
+replays load but cannot be proven fresh.
+
+`agentgauge_diff` only measures: it never fails a test on a regression by itself. You must call
+`assert_no_regression(result)` for a regression to fail the test (without that call the test
+passes whatever the verdict). A call missing `replay_before=` or `replay_after=` fails with a
+message naming the missing argument; only an explicit `live=True` takes the live skip path.
+
+Freshness is only checked when you pass both `before_server=` and `after_server=`. If a v1 replay
+is used without them, the test still passes on the verdict (no server is needed to compute it) but
+`"replay freshness not checked: pass before_server/after_server"` is appended to `result.notes`
+and the terminal summary counts such results. Pass `--agentgauge-require-fresh` (default off) to
+make that unchecked case fail the test instead.
+
+---
 
 ## Development
 
