@@ -984,6 +984,10 @@
       }
     }
   },
+  "prevalence_caveats": [
+    "any_violation 34/3138 = 0.011 is measured on the non-random held half of Smithery (the first-listed servers); it is not an estimate of ecosystem prevalence.",
+    "the advisory tier's provider_compat_unsupported_attribute 2242/3138 = 0.714 is the firing rate of a noisy advisory check, not the prevalence of defects or of provider rejections."
+  ],
   "prevalence_stage1": {
     "ALL": {
       "any_finding": {
@@ -1441,10 +1445,10 @@
     "before_reproduces_original_report": true,
     "catalog_files_combined_sha256": "051eb02c2de01590d30abf1f8f621dfeba05e7f86a1b4f48d9ba06ff0a3935bb",
     "catalog_files_count": 24,
-    "date": "2026-10-30",
-    "head_at_run": "33ec49121e2229b947092b3a662d595a95b78893",
-    "rule_file_sha256": "44c6ac3be41057af153b489e82c0ee0883007b49cb2933fe9c6f0845fd82b105",
-    "script_sha256": "743b7a270a8933af0e8c0311125d16b225ce02bb9e8e5a0abe247101e0ed9481"
+    "date": "2026-12-19",
+    "head_at_run": "4438aab47487e472820c2f1b7ef05514bd009742",
+    "rule_file_sha256": "1c95cbadaf691c71b18d8f0039399d10f94643ce9de571ff5a5f45e36118a3dc",
+    "script_sha256": "2d5078193c38c519ede34fa4d49c4b394b335d63bbc6ed8351bb754dd4693502"
   },
   "secondary_after": {
     "n": 12,

@@ -128,5 +128,5 @@ Which results depend on a re-sent call (the report's unit-level flag is true for
 - Design commit: 3d5d6e6
 - Plan sha256: `40669f1d723e3c4482c13e9b8fb10504cd240be6eebd8637bf13182b3b28249b`
 - Private aggregate input sha256: `9b76bd83f5003a72110ed7880a0e242fe11e26ab402a98f2c0939f73b83f37f9`
-- Git HEAD at run: `33ec49121e2229b947092b3a662d595a95b78893`
+- Git HEAD at run: `fe3426db947105d6970ec7d0a2ae3aa6a481d713`
 - Raw call rows stay in the private data directory.

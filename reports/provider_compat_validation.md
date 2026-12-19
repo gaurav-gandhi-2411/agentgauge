@@ -4,9 +4,9 @@ Zero-LLM, aggregate-only: no model or network call was made, and this report con
 
 ## Provenance
 
-- Date: 2026-10-30
-- Rule code: `agentgauge/provider_compat.py` last changed in commit `9c3090158ca207bcebf64e4b32d8562c635c7ab1`; file sha256 `664d09b6d7270463104e30b9e0219e4a2b322a3fad049c990263123ead8d3ba1`; study run at HEAD `336f69ea3a45e6807ddb1f0724adcdf58ac9690c` (working tree dirty: False).
-- Study script sha256: `ea723ff9d4c44ed3fd32309c37b78ff822ae2666bceee7e79a1ba9b86c965305`
+- Date: 2026-12-19
+- Rule code: `agentgauge/provider_compat.py` last changed in commit `4cdfd1d376aa5c493cbb6e5a2ff93b2464a01cb8`; file sha256 `1c95cbadaf691c71b18d8f0039399d10f94643ce9de571ff5a5f45e36118a3dc`; study run at HEAD `4438aab47487e472820c2f1b7ef05514bd009742` (working tree dirty: False).
+- Study script sha256: `07fa00008f55e266cf8e0716da8344d8a34cc0746b4338de36b87b4bb1bce436`
 - Input file sha256 (private data; hashes only):
   - vertex_probe (f1_schema_probe.jsonl): `bf642d4f333154ebdee6f8b337cf4b1749bccb76dc130825193e4c651ee2020b`
   - vertex_probe_after_strip (f1_schema_probe_wire1.jsonl): `8b498a28b7c9ba72c35e1bde0e20ea683a28cd1b12332a58b8c3da4b723f562d`
@@ -99,6 +99,7 @@ Frame entries: 42972 (by source: {'official': 36384, 'official+smithery': 168, '
 - Dedup rule: the unit is a frame entry (official U Smithery, deduplicated by normalised repo URL in the private snapshot). If several fetched Smithery servers share one entry, the one with the most tools is kept (ties: smallest qualified name).
 - Strata by tool count, from agentgauge-r1 `src/agentgauge_r1/sampling/strata.py` (`S_MAX, M_MAX, L_MAX = 5, 15, 40`, `MIN_TOOLS = 3`): S 3-5, M 6-15, L 16-40, XL >= 41; catalogs with 1-2 tools are outside R1's strata and shown separately. R1's additional "> 20K tokens -> XL" rule is not applied (tool count only).
 - The Smithery set is the first 3,327 listed servers (github-homepage first, then by use count), not a random sample of the registry: prevalence describes this held set, not the ecosystem.
+- **Caveat.** any_violation 34/3138 = 0.011 is measured on the non-random held half of Smithery (the first-listed servers); it is not an estimate of ecosystem prevalence.
 
 | Stratum | n | `provider_compat_tool_name` | `provider_compat_schema_depth` | `provider_compat_ref` | `provider_compat_schema_size` | `provider_compat_tool_count` | `any_violation` | `any_finding` |
 |---|---|---|---|---|---|---|---|---|
