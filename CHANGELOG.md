@@ -32,6 +32,37 @@ Branch `fix/integrity-hygiene` (not yet merged) changes the package, `pyproject.
 the entries below it are the commits already on `main` since 0.5.3 (documentation, CI and
 dependency-lockfile updates only).
 
+### Changed on `feat/diff-save-trials`
+
+- **GitHub Action (prototype).** Root `action.yml` is a composite action that gates a PR on committed
+  replay files with no model, GPU or secrets: `agentgauge diff --replay-before/--replay-after`, a job
+  summary, outputs (`verdict`, `delta`, `ci-low`, `ci-high`, `exit-code`) and a `fail-on` input
+  (default `regression`; `insufficient_sensitivity` does not fail). Exit 2 (stale replay, blocked
+  audit) always fails. Not on the Marketplace. Self-tested on ubuntu/macOS/Windows by
+  `.github/workflows/action-selftest.yml`.
+- **Replay files can now be written and checked.** New `agentgauge.replay` module (public
+  `load_replay` / `save_replay` / `tools_sha256`); `diff --save-before/--save-after` and
+  `eval --save` write a v1 file (`"format": "agentgauge-replay"`) recording model, seed,
+  trials per task, agentgauge version, tasks-file hash and a hash of the server's tool list.
+  Legacy bare-list files (including the bundled demo replays) load unchanged. With replay files
+  and server paths both given, `diff`/`eval` exit 2 if the live tool schemas (or the `--tasks`
+  file) no longer match the recording; `--allow-stale-replay` downgrades that to a warning.
+  Behaviour change: replay + server paths used to ignore the paths; they are now validated and
+  introspected (no model needed).
+
+### Changed on `feat/pytest-plugin`
+
+- **pytest plugin (`agentgauge.pytest_plugin`, auto-loaded via the `pytest11` entry point).**
+  Fixture `agentgauge_diff(replay_before=, replay_after=, [before_server=, after_server=, tasks=])`
+  and helper `assert_no_regression(result)` map a replay-pair verdict to a test outcome:
+  regression fails, improvement/no_change pass, insufficient_sensitivity/ceiling/floor skip with the
+  reason (or fail with `--agentgauge-inconclusive=fail`), and a blocking audit finding, stale or
+  unreadable replay, or unreachable server always fails. Registers the `agentgauge` marker and
+  prints a terminal-summary line counting skipped verdicts. No model is ever called; `--agentgauge-live`
+  is reserved and live runs are not implemented. New public `replay.staleness_problems`
+  (the CLI's staleness comparison, extracted; CLI behaviour unchanged). Opt out with
+  `-p no:agentgauge`.
+
 ### Changed on `fix/integrity-hygiene`
 
 - **Per-trial seeds and `--seed` (4c3ba84, 26be3ab).** `run_tasks` passed no seed, so every repeat

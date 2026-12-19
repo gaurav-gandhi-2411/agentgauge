@@ -130,6 +130,54 @@ agentgauge diff before_server.py after_server.py --tasks agentgauge_tasks.json
 - **Legacy:** `scan`, `fix`, `ci`, `try` are the v1 eight-axis score, which did not predict task
   success in this project's own study; unsupported surface.
 
+**Record once, gate in CI with no model.** `--save-before`/`--save-after` (and `eval --save`) write
+the live trials as a replay file that also records the model, seed, tasks-file hash and a hash of
+the server's tool schemas. Pass the server paths alongside the replays in CI and `diff` exits 2 if a
+tool description or schema changed since recording (re-record, or `--allow-stale-replay` to
+override). `eval --replay` runs the same check against its target. The hash covers each tool's
+name, description and `inputSchema` (not `outputSchema` or annotations). The tasks-file hash is
+compared only when `--tasks` is also passed, and it is byte-exact, so reformatting the file counts as a
+change. Older bare-list replay files still load, with a "no provenance" warning.
+
+```bash
+agentgauge diff before.py after.py --tasks agentgauge_tasks.json \
+  --save-before before.json --save-after after.json          # live, once; commit both files
+agentgauge diff before.py after.py --tasks agentgauge_tasks.json \
+  --replay-before before.json --replay-after after.json      # CI: no model needed
+```
+
+**GitHub Action.** This repo's root `action.yml` is a composite action that gates a pull request on committed replay
+files: no model, no GPU, no secrets, and `permissions: contents: read` is enough. Record once
+locally with `--save-before/--save-after`, commit the two files, then:
+
+```yaml
+jobs:
+  agentgauge:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: gaurav-gandhi-2411/agentgauge@<ref>   # pin a commit SHA
+        with:
+          replay-before: replays/before.json
+          replay-after: replays/after.json
+          # Optional: with both servers set, a replay recorded against a different tool schema
+          # fails the step instead of being trusted.
+          before-server: servers/before.py
+          after-server: servers/after.py
+```
+
+The step fails on a `regression` verdict by default. `insufficient_sensitivity`, `ceiling` and
+`floor` pass (they mean "not enough evidence", not "worse"); set `fail-on:
+regression,insufficient_sensitivity` to be stricter. An exit 2 from the CLI (stale replay, blocked
+audit, usage error) always fails the step. The result is written to the job summary and to the
+outputs `verdict`, `delta`, `ci-low`, `ci-high` and `exit-code` (GitHub exposes a composite action's outputs only when the step succeeds; on failure the same Markdown is kept at `$RUNNER_TEMP/agentgauge-action/summary.md`). By default the CLI is installed from
+the action's own checkout, so action and CLI versions match; `agentgauge-version` installs a pinned
+PyPI release instead. Other inputs: `tasks`, `allow-stale-replay`, `python-version`. A self-test
+runs the action on ubuntu, macOS and Windows runners (`.github/workflows/action-selftest.yml`). It is
+not published to the GitHub Marketplace; reference it by repository and ref as above.
+
 ## Measured numbers
 
 Each figure names its sample, source file and whether it reproduces without a GPU ("clone" = a
@@ -331,6 +379,52 @@ most of them; see
 [`docs/history/research-drafts.md`](https://github.com/gaurav-gandhi-2411/agentgauge/blob/main/docs/history/research-drafts.md).
 History and the per-rule lint measurements (with corrections) are in
 [`docs/history/`](https://github.com/gaurav-gandhi-2411/agentgauge/tree/main/docs/history).
+
+## Gate your test suite (pytest plugin)
+
+Installing the package also installs a pytest plugin (auto-loaded; opt out with
+`-p no:agentgauge`). It turns a recorded before/after replay pair into a test outcome, with no
+model, keys or network (record the pair once with `agentgauge diff --save-before/--save-after`):
+
+```python
+from agentgauge.pytest_plugin import assert_no_regression
+
+def test_descriptions_did_not_regress(agentgauge_diff):
+    result = agentgauge_diff(
+        replay_before="tests/agentgauge/replay_before.json",
+        replay_after="tests/agentgauge/replay_after.json",
+        # Optional: fail if the replays no longer match the server's tool schemas.
+        before_server="servers/before.py",
+        after_server="servers/after.py",
+    )
+    assert_no_regression(result)  # result also has .verdict .delta .ci_lo .ci_hi .message
+```
+
+| Verdict / condition | Outcome |
+|---|---|
+| `regression` | **fail** |
+| `improvement`, `no_change` | pass |
+| `insufficient_sensitivity`, `ceiling`, `floor` | **skip** with the reason (**fail** with `--agentgauge-inconclusive=fail`) |
+| blocking audit finding, stale replay, unreadable replay, unreachable server | **fail**, never skipped |
+
+A skip is not a pass: the terminal summary counts skipped agentgauge verdicts. Mark tests with
+`@pytest.mark.agentgauge` to select them (`-m agentgauge`). Live runs are not supported yet:
+`--agentgauge-live` is reserved, and a live request without it is skipped without calling a model.
+The staleness check only applies to v1 replays (which carry a tool-schema hash); legacy bare-list
+replays load but cannot be proven fresh.
+
+`agentgauge_diff` only measures: it never fails a test on a regression by itself. You must call
+`assert_no_regression(result)` for a regression to fail the test (without that call the test
+passes whatever the verdict). A call missing `replay_before=` or `replay_after=` fails with a
+message naming the missing argument; only an explicit `live=True` takes the live skip path.
+
+Freshness is only checked when you pass both `before_server=` and `after_server=`. If a v1 replay
+is used without them, the test still passes on the verdict (no server is needed to compute it) but
+`"replay freshness not checked: pass before_server/after_server"` is appended to `result.notes`
+and the terminal summary counts such results. Pass `--agentgauge-require-fresh` (default off) to
+make that unchecked case fail the test instead.
+
+---
 
 ## Development
 
