@@ -47,6 +47,7 @@ from agentgauge.harness import (
     diff_from_trials,
 )
 from agentgauge.linter import LintReport, lint_tool_set
+from agentgauge.provider_compat import lint_provider_compat
 from agentgauge.provider_config import create_provider, load_provider_config
 from agentgauge.providers import MockProvider, OllamaProvider, Provider, ProviderUnreachableError
 from agentgauge.replay import (
@@ -1172,6 +1173,27 @@ def lint(
     json_output: Annotated[
         bool, typer.Option("--json", help="Machine-readable JSON output")
     ] = False,
+    provider_compat: Annotated[
+        bool,
+        typer.Option(
+            "--provider-compat",
+            help=(
+                "Also check schemas against documented Gemini/Vertex function-calling limits "
+                "(ADVISORY/INFO only, never fails CI; off by default)"
+            ),
+        ),
+    ] = False,
+    provider_compat_attributes: Annotated[
+        bool,
+        typer.Option(
+            "--provider-compat-attributes",
+            help=(
+                "Requires --provider-compat. Adds ONE INFO summary line per catalog counting "
+                "schema keywords outside Vertex's documented supported list, with the top 3. "
+                "Noisy (fires on most real catalogs), so off by default"
+            ),
+        ),
+    ] = False,
 ) -> None:
     """Deterministic schema-consistency + name-collision linter. No LLM calls.
 
@@ -1185,15 +1207,39 @@ def lint(
     reports/v2_1_severity_gate.md for measured precision/recall/false-alarm rate
     and reports/v2_3_task2_retiering.md for the causal-impact-based re-tiering.
     """
-    _run(_lint_async(target, show_info=show_info, json_output=json_output))
+    if provider_compat_attributes and not provider_compat:
+        raise typer.BadParameter(
+            "--provider-compat-attributes requires --provider-compat",
+            param_hint="--provider-compat-attributes",
+        )
+    _run(
+        _lint_async(
+            target,
+            show_info=show_info,
+            json_output=json_output,
+            provider_compat=provider_compat,
+            provider_compat_attributes=provider_compat_attributes,
+        )
+    )
 
 
-async def _lint_async(target: str, *, show_info: bool, json_output: bool) -> None:
+async def _lint_async(
+    target: str,
+    *,
+    show_info: bool,
+    json_output: bool,
+    provider_compat: bool = False,
+    provider_compat_attributes: bool = False,
+) -> None:
     console = Console()
     client, ctx, _ = await _connect(target)
     try:
         info = await client.introspect()
         report = lint_tool_set(info.tools)
+        if provider_compat:
+            report.provider_compat_violations = lint_provider_compat(
+                info.tools, include_attributes=provider_compat_attributes
+            )
         if json_output:
             payload = {
                 "blocking": [
