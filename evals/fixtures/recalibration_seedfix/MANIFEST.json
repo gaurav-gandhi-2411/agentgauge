@@ -6,7 +6,7 @@
     },
     "old": {
       "path": "evals\\fixtures\\predictive_validity\\results_raw.json",
-      "sha256": "7d7c0caa02e8c17e800eed3c14b1a101eb53e82b8d8a2e156bdaefd61a87dd33"
+      "sha256": "3df08294644d1b05662d7c3c40942a5e692f922c6da3e1ff41cb79f92c6d0351"
     },
     "run_status": {
       "path": "evals\\fixtures\\recalibration_seedfix\\run_status.json",
@@ -14,7 +14,9 @@
     }
   },
   "script": {
-    "path": "C:\\Users\\gaura\\ml-projects\\agentgauge\\scripts\\recalibration_analyze.py",
-    "sha256": "dc2c3349e07104dc07533246ed271203015a6feedc96c2f154ca5f80c9ee0907"
-  }
+    "path": "scripts/recalibration_analyze.py",
+    "commit": "5782311a57aac8db7263866d286e7f3cc1ef396b",
+    "sha256": "405f1cf97b898d7b36e8ca51e4f4efc52b4bd1e0867c5efc438953679535f495"
+  },
+  "notes": "2026-12-18: the committed results were produced by scripts/recalibration_analyze.py at commit 5782311; script.sha256 is the sha256 of that version's LF blob (git show 5782311:scripts/recalibration_analyze.py). The value recorded originally, dc2c3349..., was the CRLF working-copy hash of that same version. inputs.old.sha256 was likewise re-recorded over LF bytes (old value 7d7c0caa... was the CRLF form of the same file). The script was edited later (daac0eb: ICC control comparison == changed to math.isclose; f453a35: comment only); the current version was re-run on 2026-12-18 and reproduces every number in results.json (only wall-clock seconds differ)."
 }
