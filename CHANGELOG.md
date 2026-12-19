@@ -16,6 +16,18 @@ Branch `fix/integrity-hygiene` (not yet merged) changes the package, `pyproject.
 the entries below it are the commits already on `main` since 0.5.3 (documentation, CI and
 dependency-lockfile updates only).
 
+### Changed on `feat/diff-save-trials`
+
+- **Replay files can now be written and checked.** New `agentgauge.replay` module (public
+  `load_replay` / `save_replay` / `tools_sha256`); `diff --save-before/--save-after` and
+  `eval --save` write a v1 file (`"format": "agentgauge-replay"`) recording model, seed,
+  trials per task, agentgauge version, tasks-file hash and a hash of the server's tool list.
+  Legacy bare-list files (including the bundled demo replays) load unchanged. With replay files
+  and server paths both given, `diff`/`eval` exit 2 if the live tool schemas (or the `--tasks`
+  file) no longer match the recording; `--allow-stale-replay` downgrades that to a warning.
+  Behaviour change: replay + server paths used to ignore the paths; they are now validated and
+  introspected (no model needed).
+
 ### Changed on `fix/integrity-hygiene`
 
 - **Per-trial seeds and `--seed` (4c3ba84, 26be3ab).** `run_tasks` passed no seed, so every repeat
