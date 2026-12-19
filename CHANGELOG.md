@@ -32,6 +32,21 @@ Branch `fix/integrity-hygiene` (not yet merged) changes the package, `pyproject.
 the entries below it are the commits already on `main` since 0.5.3 (documentation, CI and
 dependency-lockfile updates only).
 
+### Added on `feat/lint-task-specification`
+
+- **`agentgauge lint --tasks FILE` (opt-in, ADVISORY, never changes the exit code).** Zero-LLM
+  heuristics (`agentgauge/task_spec.py`) flag tasks that look underspecified: unstated required
+  argument, unquoted free-text argument, wrapper-object argument, near-duplicate tool description.
+  Validation is in `reports/task_specification_validation.md` (post-hoc, in-sample) and
+  `reports/task_specification_prospective.json` (pre-registered).
+  **The wrapper-object check (`task_spec_wrapper_object_arg`) is advisory with measured limits:**
+  prospective precision 0.989 [0.950, 1.000] (prospective.json:14), recall 0.121 [0.020, 0.256]
+  (prospective.json:15), flagged on 5 of 20 held-out servers (prospective.json:17-18); generalisation
+  beyond those 5 servers is not established.
+- **A near-duplicate tool-name task check was built and removed before release** (not carried
+  forward as an advisory). The regenerated validation report no longer contains it. The existing
+  `name_collision` lint rule is unaffected.
+
 ### Changed on `feat/diff-save-trials`
 
 - **GitHub Action (prototype).** Root `action.yml` is a composite action that gates a PR on committed
