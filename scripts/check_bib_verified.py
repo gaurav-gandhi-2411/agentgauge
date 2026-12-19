@@ -2,7 +2,7 @@
 """CI guard: every BibTeX entry in this repo must carry a `verified` field.
 
 Why this exists: during the methods-paper wave, 6 of 9 entries in
-docs/paper/latex/references.bib were wrong in ways invisible to ordinary proofreading --
+docs/paper/latex/references.bib (since removed from main) were wrong in ways invisible to ordinary proofreading --
 wrong full author given names that happened to preserve the correct surname initials (so an
 initials-only in-text citation like "Hasan, M. M." looked fine even though the bib entry's
 full name was wrong), wrong publication years, and generic team-name attributions
@@ -14,7 +14,8 @@ correctness itself; it only enforces that someone did, and recorded what kind of
 used, before the entry was allowed to land.
 
 Convention enforced: every `@`-entry must have a `verified = {<type>}` field whose value is
-one of ALLOWED_TYPES below. See docs/paper2/README.md, "Bibliography verification protocol",
+one of ALLOWED_TYPES below. See "Bibliography verification protocol" in docs/paper2/README.md
+as of commit 82c09e07925788ea7badd33575ef1a2da25e43ed (that directory was removed from main; https://github.com/gaurav-gandhi-2411/agentgauge/blob/82c09e07925788ea7badd33575ef1a2da25e43ed/docs/paper2/README.md),
 for what each type means, what counts as satisfying it, and what does not (a search-result
 snippet or a memory recall never counts, regardless of confidence).
 """
@@ -104,7 +105,7 @@ def main() -> int:
         print(
             "\nEvery .bib entry must carry `verified = {<type>}` naming the primary-source "
             "type used to check its author list, title, year, and identifier -- see "
-            "docs/paper2/README.md, \"Bibliography verification protocol\"."
+            "docs/paper2/README.md at commit 82c09e0 (removed from main), \"Bibliography verification protocol\"."
         )
         return 1
 

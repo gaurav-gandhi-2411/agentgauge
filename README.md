@@ -363,15 +363,18 @@ Rendered at commit: `64efda0`
 
 ## Research drafts
 
-Two drafts live under `docs/` and are **under revision: not peer-reviewed, claims being
-re-verified, no arXiv version exists.** They are kept for transparency, not as established results.
+Two earlier drafts were **not peer-reviewed, no arXiv version exists, and they are superseded.**
+They were removed from `main` on 2026-12-18; each directory keeps a README that names the last
+commit that contained it, so the old text can still be read there, not as established results.
 
-- Draft 1, tool-description quality as a regime-bounded effect: `docs/paper/`. Known false or
-  unsupported claims are itemised in its [README](https://github.com/gaurav-gandhi-2411/agentgauge/blob/main/docs/paper/README.md).
+- Draft 1, tool-description quality as a regime-bounded effect: superseded and removed from `main`
+  on 2026-12-18; the [README](https://github.com/gaurav-gandhi-2411/agentgauge/blob/main/docs/paper/README.md) left in `docs/paper/` names the
+  last commit that contained it.
 - Draft 2, power analysis and measurement-artifact screening for tool-description evaluation:
-  `docs/paper2/`; see its [README](https://github.com/gaurav-gandhi-2411/agentgauge/blob/main/docs/paper2/README.md).
+  superseded and removed from `main` on 2026-12-18; see the
+  [README](https://github.com/gaurav-gandhi-2411/agentgauge/blob/main/docs/paper2/README.md) left in `docs/paper2/`.
 
-No PDF link is given here on purpose: the PDFs still contain the claims listed there. Reports under
+No PDF link is given here on purpose: the PDFs contain false or unsupported claims. Reports under
 `reports/` that carry superseded numbers start with a "Historical" banner.
 
 Earlier framing that these experiments ran under a pre-registered, frozen protocol was wrong for

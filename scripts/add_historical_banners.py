@@ -23,10 +23,6 @@ ROOT = Path(__file__).parent.parent
 TEXT = "Historical — numbers superseded; see README (re-measured 2026-10-11)."
 
 FILES = [
-    "docs/paper2/SUBMISSION.md",
-    "docs/paper2/gaps.md",
-    "docs/paper2/main.tex",
-    "docs/paper2/provenance.md",
     "reports/capability_statement.md",
     "reports/v0_4_0_effect_size_reconciliation.md",
     "reports/v0_4_0_pre_publication_claim_audit.md",
