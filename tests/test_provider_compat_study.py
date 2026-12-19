@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -116,3 +117,77 @@ def test_prevalence_caveats_state_non_random_frame() -> None:
     (caveat,) = study.prevalence_caveats(table)
     assert "34/3138 = 0.011" in caveat
     assert "non-random" in caveat and "not an estimate of ecosystem prevalence" in caveat
+
+
+# Renderer emission: drive the REAL main() (run -> JSON payload -> markdown) on synthetic data, so
+# deleting the caveat line in render_markdown or the key in run() fails a test.
+_SCHEMA_MAXITEMS = {
+    "type": "object",
+    "properties": {"a": {"type": "array", "items": {"type": "string"}, "maxItems": 4}},
+}
+_SCHEMA_PLAIN = {"type": "object", "properties": {"a": {"type": "string"}}}
+
+
+def write_synthetic_study_inputs(tmp_path: Path) -> tuple[Path, Path]:
+    """Write a tiny private-data lookalike (2 labelled catalogs, 3 Smithery servers)."""
+    data, r1 = tmp_path / "data", tmp_path / "r1"
+    cat_dir, runs = data / "f_catalogs", data / "f_runs"
+    snap_a = r1 / "data" / "snapshots" / "2026-10-12b"
+    snap_b = r1 / "data" / "snapshots" / "2026-10-12"
+    for d in (cat_dir, runs, snap_a, snap_b, r1 / "data" / "pilot_a5"):
+        d.mkdir(parents=True)
+    for sid, schema in (("zzcat-a", _SCHEMA_MAXITEMS), ("zzcat-b", _SCHEMA_PLAIN)):
+        doc = {"server_id": sid, "tools": [{"name": "t", "input_schema": schema}]}
+        (cat_dir / f"{sid}.json").write_text(json.dumps(doc), encoding="utf-8")
+    probe = [
+        {"server_id": "zzcat-a", "labeller": "flash", "status": "HTTP_400"},
+        {"server_id": "zzcat-b", "labeller": "flash", "status": "ok"},
+    ]
+    after = [{"server_id": "zzcat-a", "labeller": "flash", "status": "ok"}]
+    for name, rows in (("f1_schema_probe.jsonl", probe), ("f1_schema_probe_wire1.jsonl", after)):
+        (runs / name).write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    pre = {
+        "zzcat-a": {"status": "excluded_lossy"},
+        "zzcat-b": {"status": "accepted_untranslated"},
+    }
+    (r1 / "data" / "pilot_a5" / "preflight.json").write_text(json.dumps(pre), encoding="utf-8")
+    frame = [
+        {"sources": ["smithery"], "members": [{"source": "smithery", "id": f"sm-{i}"}]}
+        for i in range(3)
+    ]
+    schemas = (_SCHEMA_MAXITEMS, _SCHEMA_PLAIN, _SCHEMA_PLAIN)
+    details = [
+        {
+            "status": 200,
+            "qualifiedName": f"sm-{i}",
+            "data": {"tools": [{"name": "t", "inputSchema": schemas[i]}]},
+        }
+        for i in range(3)
+    ]
+    for path, rows in (
+        (snap_a / "frame_official_smithery.jsonl", frame),
+        (snap_b / "smithery_details.jsonl", details),
+    ):
+        path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    return data, r1
+
+
+def test_main_emits_prevalence_caveat_in_markdown_and_json(tmp_path: Path) -> None:
+    data, r1 = write_synthetic_study_inputs(tmp_path)
+    out_md, out_json = tmp_path / "out.md", tmp_path / "out.json"
+    argv = ["--data-dir", str(data), "--r1-dir", str(r1)]
+    assert study.main([*argv, "--out-md", str(out_md), "--out-json", str(out_json)]) == 0
+    # synthetic frame: 3 lintable catalogs, none trips a violation-tier check -> 0/3
+    expected = "any_violation 0/3 = 0.000 is measured on the non-random held half of Smithery"
+    payload = json.loads(out_json.read_text(encoding="utf-8"))
+    assert len(payload["prevalence_caveats"]) == 1
+    assert expected in payload["prevalence_caveats"][0]
+    assert "not an estimate of ecosystem prevalence" in payload["prevalence_caveats"][0]
+    caveats = [
+        ln
+        for ln in out_md.read_text(encoding="utf-8").splitlines()
+        if ln.startswith("- **Caveat.** ")
+    ]
+    assert len(caveats) == 1
+    assert expected in caveats[0]
+    assert "not an estimate of ecosystem prevalence" in caveats[0]
