@@ -8,9 +8,9 @@ Zero-LLM, aggregate-only: no model or network call was made, and this report con
 
 ## Provenance
 
-- Date: 2026-12-18
-- Rule file sha256 `1c95cbadaf691c71b18d8f0039399d10f94643ce9de571ff5a5f45e36118a3dc`; run at HEAD `fe3426db947105d6970ec7d0a2ae3aa6a481d713` (`agentgauge/` tree dirty: False).
-- Script sha256 (LF-normalised): `743b7a270a8933af0e8c0311125d16b225ce02bb9e8e5a0abe247101e0ed9481`
+- Date: 2026-12-19
+- Rule file sha256 `1c95cbadaf691c71b18d8f0039399d10f94643ce9de571ff5a5f45e36118a3dc`; run at HEAD `4438aab47487e472820c2f1b7ef05514bd009742` (`agentgauge/` tree dirty: False).
+- Script sha256 (LF-normalised): `2d5078193c38c519ede34fa4d49c4b394b335d63bbc6ed8351bb754dd4693502`
 - Original report reproduced exactly by the unchanged checks: **True** (validation and prevalence blocks compared with `provider_compat_validation.json`).
 - Input files: same private files and hashes as the original report (`provider_compat_validation.md`, Provenance).
 
@@ -214,6 +214,9 @@ Same 3138 lintable catalogs as the original report (the first-listed Smithery se
 | M | 1093 | n/a (new) -> 177/1093 = 0.162 [0.141, 0.185] | n/a (new) -> 835/1093 = 0.764 [0.738, 0.788] | 11/1093 = 0.010 [0.006, 0.018] -> 11/1093 = 0.010 [0.006, 0.018] | 584/1093 = 0.534 [0.505, 0.564] -> 839/1093 = 0.768 [0.742, 0.792] | n/a (new) -> 507/1093 = 0.464 [0.434, 0.494] |
 | L | 628 | n/a (new) -> 121/628 = 0.193 [0.164, 0.225] | n/a (new) -> 509/628 = 0.811 [0.778, 0.839] | 9/628 = 0.014 [0.008, 0.027] -> 9/628 = 0.014 [0.008, 0.027] | 522/628 = 0.831 [0.800, 0.858] -> 585/628 = 0.932 [0.909, 0.949] | n/a (new) -> 281/628 = 0.447 [0.409, 0.487] |
 | XL | 273 | n/a (new) -> 95/273 = 0.348 [0.294, 0.406] | n/a (new) -> 242/273 = 0.886 [0.843, 0.919] | 10/273 = 0.037 [0.020, 0.066] -> 10/273 = 0.037 [0.020, 0.066] | 273/273 = 1.000 [0.986, 1.000] -> 273/273 = 1.000 [0.986, 1.000] | n/a (new) -> 174/273 = 0.637 [0.579, 0.692] |
+
+- **Caveat.** any_violation 34/3138 = 0.011 is measured on the non-random held half of Smithery (the first-listed servers); it is not an estimate of ecosystem prevalence.
+- **Caveat.** the advisory tier's provider_compat_unsupported_attribute 2242/3138 = 0.714 is the firing rate of a noisy advisory check, not the prevalence of defects or of provider rejections.
 
 ### Unsupported-attribute keywords on the held Smithery set
 
