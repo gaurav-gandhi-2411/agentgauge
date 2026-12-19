@@ -366,6 +366,19 @@ def _prev_rows(table: dict[str, Any]) -> list[str]:
     return lines
 
 
+def prevalence_caveats(table: dict[str, Any]) -> list[str]:
+    """Plain-words caveats that must travel with the headline prevalence figure.
+
+    Computed from the table so the quoted counts always match the report's own numbers.
+    """
+    v = table["ALL"]["any_violation"]
+    return [
+        f"any_violation {v['k']}/{v['n']} = {v['value']:.3f} is measured on the non-random "
+        "held half of Smithery (the first-listed servers); it is not an estimate of "
+        "ecosystem prevalence."
+    ]
+
+
 GATE_PRECISION = 0.9
 
 
@@ -528,6 +541,7 @@ def render_markdown(res: dict[str, Any]) -> str:
         "- The Smithery set is the first 3,327 listed servers (github-homepage first, then by "
         "use count), not a random sample of the registry: prevalence describes this held set, "
         "not the ecosystem.",
+        *[f"- **Caveat.** {c}" for c in res["prevalence_caveats"]],
         "",
         *_prev_rows(pv),
         "",
@@ -613,6 +627,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "prevalence_accounting": acct,
         "prevalence": prevalence_table(rows),
     }
+    result["prevalence_caveats"] = prevalence_caveats(result["prevalence"])
     # Fail closed on the aggregate-only promise: no catalog identifier may reach the output.
     blob = json.dumps(result) + render_markdown(result)
     leaked = [i for i in catalogs if i in blob or i[:8] in blob]

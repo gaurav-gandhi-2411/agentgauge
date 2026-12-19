@@ -163,6 +163,23 @@ def prevalence(rows: Sequence[tuple[str, set[str]]], *, stage: int) -> dict[str,
     }
 
 
+def prevalence_caveats(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+    """Plain-words caveats that must travel with the headline prevalence figures.
+
+    Computed from the tables so the quoted counts always match the report's own numbers.
+    """
+    v = before["ALL"]["any_violation"]
+    u = after["ALL"][UNSUPPORTED_CHECK]
+    return [
+        f"any_violation {v['k']}/{v['n']} = {v['value']:.3f} is measured on the non-random "
+        "held half of Smithery (the first-listed servers); it is not an estimate of "
+        "ecosystem prevalence.",
+        f"the advisory tier's {UNSUPPORTED_CHECK} {u['k']}/{u['n']} = {u['value']:.3f} is the "
+        "firing rate of a noisy advisory check, not the prevalence of defects or of provider "
+        "rejections.",
+    ]
+
+
 def _delta_rows(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
     """Markdown rows: prevalence before -> after for the predicates that exist in both/after."""
     cols = [NEW_CHECK, UNSUPPORTED_CHECK, "any_violation", "any_finding", SELECTED]
@@ -404,6 +421,8 @@ def render_markdown(res: dict[str, Any]) -> str:
         "",
         *_delta_rows(res["prevalence_before"], res["prevalence_after"]),
         "",
+        *[f"- **Caveat.** {c}" for c in res["prevalence_caveats"]],
+        "",
         "### Unsupported-attribute keywords on the held Smithery set",
         "",
         f"Catalogs using each keyword outside the documented list (keywords used by fewer "
@@ -520,6 +539,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "prevalence_after": prevalence(rows, stage=2),
         "unsupported_keyword_prevalence": kw_prev,
     }
+    res["prevalence_caveats"] = prevalence_caveats(
+        res["prevalence_before"], res["prevalence_after"]
+    )
     original = json.loads(
         (_ROOT / "reports" / "provider_compat_validation.json").read_text(encoding="utf-8")
     )

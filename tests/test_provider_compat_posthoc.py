@@ -113,3 +113,12 @@ def test_unsupported_check_alone_moves_any_finding_only_at_stage_two() -> None:
 def test_bad_stage_rejected() -> None:
     with pytest.raises(ValueError):
         posthoc.predicates(set(), stage=3)
+
+
+def test_prevalence_caveats_cover_both_headline_figures() -> None:
+    before = {"ALL": {"any_violation": posthoc.study._ratio(34, 3138)}}
+    after = {"ALL": {posthoc.UNSUPPORTED_CHECK: posthoc.study._ratio(2242, 3138)}}
+    viol, adv = posthoc.prevalence_caveats(before, after)
+    assert "34/3138 = 0.011" in viol and "non-random" in viol
+    assert "2242/3138 = 0.714" in adv and "noisy advisory check" in adv
+    assert "not the prevalence of defects" in adv

@@ -109,3 +109,10 @@ def test_sha256_lf_ignores_crlf(tmp_path: Path) -> None:
     a.write_bytes(b"x = 1\r\ny = 2\r\n")
     b.write_bytes(b"x = 1\ny = 2\n")
     assert study.sha256_lf(a) == study.sha256_lf(b) == study.sha256_file(b)
+
+
+def test_prevalence_caveats_state_non_random_frame() -> None:
+    table = {"ALL": {"any_violation": study._ratio(34, 3138)}}
+    (caveat,) = study.prevalence_caveats(table)
+    assert "34/3138 = 0.011" in caveat
+    assert "non-random" in caveat and "not an estimate of ecosystem prevalence" in caveat
