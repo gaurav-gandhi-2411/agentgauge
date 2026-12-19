@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -26,6 +27,9 @@ from agentgauge.task_spec import (
     check_task_specification,
     stated_value_spans,
 )
+
+# CI's 3.13 leg renders colour; strip it before asserting on text output.
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def tool(name: str, props: dict[str, Any], required: list[str], desc: str = "") -> Any:
@@ -241,6 +245,62 @@ class TestCli:
         ):
             res = CliRunner().invoke(app, ["lint", str(srv), "--json"])
         assert "task_specification" not in json.loads(res.output)
+
+    def _invoke_both(self, tmp_path: Path, args: list[str]) -> Any:
+        """`lint --tasks F --provider-compat`: a 65-char tool name trips the provider rule."""
+        long_name = "a" * 65  # one over the documented 64-character Vertex limit
+        info = ServerInfo(
+            tools=[
+                Tool(
+                    name=long_name,
+                    description="Look up a thing",
+                    inputSchema={
+                        "type": "object",
+                        "properties": {"query": {"type": "string"}},
+                        "required": ["query"],
+                    },
+                )
+            ],
+            resources=[],
+            prompts=[],
+        )
+        client = MagicMock()
+        client.introspect = AsyncMock(return_value=info)
+        tasks = tmp_path / "t.json"
+        tasks.write_text(
+            json.dumps([{"tool_name": long_name, "description": "Look it up."}]), encoding="utf-8"
+        )
+        srv = tmp_path / "srv.py"
+        srv.write_text("", encoding="utf-8")
+        with (
+            patch(
+                "agentgauge.cli.connect_stdio",
+                new=AsyncMock(return_value=(client, (MagicMock(),) * 4)),
+            ),
+            patch("agentgauge.cli.cleanup_connection", new=AsyncMock()),
+        ):
+            return CliRunner().invoke(
+                app,
+                ["lint", str(srv), "--tasks", str(tasks), "--provider-compat", *args],
+            )
+
+    def test_tasks_and_provider_compat_together_json(self, tmp_path: Path) -> None:
+        res = self._invoke_both(tmp_path, ["--json"])
+        assert res.exit_code == 0, res.output  # both features are advisory-only
+        payload = json.loads(res.output)
+        assert "provider_compat_tool_name" in {v["check"] for v in payload["advisory"]}
+        spec = payload["task_specification"]
+        assert spec["n_tasks"] == 1 and spec["n_tasks_flagged"] == 1
+        assert CHECK_UNSTATED in {f["check"] for f in spec["findings"]}
+        assert payload["flagged"] is False
+
+    def test_tasks_and_provider_compat_together_text(self, tmp_path: Path) -> None:
+        res = self._invoke_both(tmp_path, [])
+        assert res.exit_code == 0, res.output
+        out = " ".join(_ANSI.sub("", res.output).split())
+        assert "[provider_compat_tool_name]" in out
+        assert "Task specification: 1/1 task(s) may be underspecified" in out
+        assert f"[{CHECK_UNSTATED}]" in out
 
 
 class TestSurvivingMutants:
