@@ -12,9 +12,71 @@ re-measured here; their provenance is in `reports/` at each tag.
 
 ## [Unreleased]
 
+### Added (provider-compat lint)
+
+- **Added (opt-in):** `agentgauge lint --provider-compat`, a zero-LLM rule family
+  (`provider_compat_tool_name`, `_schema_depth`, `_ref`, `_schema_size`, `_tool_count`) that flags
+  schema properties that Google's Gemini/Vertex docs describe as limited or unsupported
+  (informational only; it does not predict rejection: in a private validation the ADVISORY tier
+  caught 1 of 5 observed rejections, `reports/provider_compat_validation.md` line 71). ADVISORY/INFO only:
+  off by default, never fails CI, no existing rule, count or score changes. The size note is a
+  heuristic with no published threshold; see the README subsection for evidence and limits.
+- **Added (opt-in, own flag):** `agentgauge lint --provider-compat --provider-compat-attributes`
+  adds `provider_compat_unsupported_attribute`: ONE INFO summary line per catalog (count of schema
+  keywords outside Vertex's documented supported list, plus the top 3 by count). Off by default,
+  including under `--provider-compat`, because it fires on most real catalogs at low precision;
+  `--provider-compat-attributes` alone is a usage error. `lint_provider_compat()` gained
+  `include_attributes=False` for the same reason.
+
 Branch `fix/integrity-hygiene` (not yet merged) changes the package, `pyproject.toml` and the README;
 the entries below it are the commits already on `main` since 0.5.3 (documentation, CI and
 dependency-lockfile updates only).
+
+### Added on `feat/lint-task-specification`
+
+- **`agentgauge lint --tasks FILE` (opt-in, ADVISORY, never changes the exit code).** Zero-LLM
+  heuristics (`agentgauge/task_spec.py`) flag tasks that look underspecified: unstated required
+  argument, unquoted free-text argument, wrapper-object argument, near-duplicate tool description.
+  Validation is in `reports/task_specification_validation.md` (post-hoc, in-sample) and
+  `reports/task_specification_prospective.json` (pre-registered).
+  **The wrapper-object check (`task_spec_wrapper_object_arg`) is advisory with measured limits:**
+  prospective precision 0.989 [0.950, 1.000] (prospective.json:14), recall 0.121 [0.020, 0.256]
+  (prospective.json:15), flagged on 5 of 20 held-out servers (prospective.json:17-18); generalisation
+  beyond those 5 servers is not established.
+- **A near-duplicate tool-name task check was built and removed before release** (not carried
+  forward as an advisory). The regenerated validation report no longer contains it. The existing
+  `name_collision` lint rule is unaffected.
+
+### Changed on `feat/diff-save-trials`
+
+- **GitHub Action (prototype).** Root `action.yml` is a composite action that gates a PR on committed
+  replay files with no model, GPU or secrets: `agentgauge diff --replay-before/--replay-after`, a job
+  summary, outputs (`verdict`, `delta`, `ci-low`, `ci-high`, `exit-code`) and a `fail-on` input
+  (default `regression`; `insufficient_sensitivity` does not fail). Exit 2 (stale replay, blocked
+  audit) always fails. Not on the Marketplace. Self-tested on ubuntu/macOS/Windows by
+  `.github/workflows/action-selftest.yml`.
+- **Replay files can now be written and checked.** New `agentgauge.replay` module (public
+  `load_replay` / `save_replay` / `tools_sha256`); `diff --save-before/--save-after` and
+  `eval --save` write a v1 file (`"format": "agentgauge-replay"`) recording model, seed,
+  trials per task, agentgauge version, tasks-file hash and a hash of the server's tool list.
+  Legacy bare-list files (including the bundled demo replays) load unchanged. With replay files
+  and server paths both given, `diff`/`eval` exit 2 if the live tool schemas (or the `--tasks`
+  file) no longer match the recording; `--allow-stale-replay` downgrades that to a warning.
+  Behaviour change: replay + server paths used to ignore the paths; they are now validated and
+  introspected (no model needed).
+
+### Changed on `feat/pytest-plugin`
+
+- **pytest plugin (`agentgauge.pytest_plugin`, auto-loaded via the `pytest11` entry point).**
+  Fixture `agentgauge_diff(replay_before=, replay_after=, [before_server=, after_server=, tasks=])`
+  and helper `assert_no_regression(result)` map a replay-pair verdict to a test outcome:
+  regression fails, improvement/no_change pass, insufficient_sensitivity/ceiling/floor skip with the
+  reason (or fail with `--agentgauge-inconclusive=fail`), and a blocking audit finding, stale or
+  unreadable replay, or unreachable server always fails. Registers the `agentgauge` marker and
+  prints a terminal-summary line counting skipped verdicts. No model is ever called; `--agentgauge-live`
+  is reserved and live runs are not implemented. New public `replay.staleness_problems`
+  (the CLI's staleness comparison, extracted; CLI behaviour unchanged). Opt out with
+  `-p no:agentgauge`.
 
 ### Changed on `fix/integrity-hygiene`
 
