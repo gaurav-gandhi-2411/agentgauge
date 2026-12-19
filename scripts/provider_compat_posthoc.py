@@ -556,7 +556,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     combined = hashlib.sha256("\n".join(cat_hashes).encode()).hexdigest()
     res["provenance"] = {
         "date": datetime.now(UTC).date().isoformat(),
-        "rule_file_sha256": study.sha256_file(_ROOT / "agentgauge" / "provider_compat.py"),
+        "rule_file_sha256": study.sha256_lf(_ROOT / "agentgauge" / "provider_compat.py"),
         "head_at_run": study._git("rev-parse", "HEAD"),
         "agentgauge_tree_dirty": bool(study._git("status", "--short", "--", "agentgauge")),
         "script_sha256": study.sha256_lf(Path(__file__)),

@@ -601,7 +601,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "provenance": {
             "date": datetime.now(UTC).date().isoformat(),
             "rule_commit": _git("log", "-1", "--format=%H", "--", "agentgauge/provider_compat.py"),
-            "rule_file_sha256": sha256_file(rule_file),
+            "rule_file_sha256": sha256_lf(rule_file),
             "head_at_run": _git("rev-parse", "HEAD"),
             "working_tree_dirty": bool(_git("status", "--short", "--", "agentgauge")),
             "script_sha256": sha256_lf(Path(__file__)),
