@@ -96,7 +96,9 @@ agentgauge diff demo_files/before_server.py demo_files/after_server.py --tasks d
 
 # 4. Your own server: scaffold a tasks file and a CI workflow, then edit the tasks
 agentgauge init
-agentgauge diff before_server.py after_server.py --tasks agentgauge_tasks.json
+# Then compare your two server versions (replace both paths with your own scripts; the scaffolded
+# tasks name a placeholder tool and must be edited first, so this line is not run as-is):
+# agentgauge diff path/to/before_server.py path/to/after_server.py --tasks agentgauge_tasks.json
 ```
 
 - **Write your own tasks.** Never quote the gold tool name or a required literal value in the task
