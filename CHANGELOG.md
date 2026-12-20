@@ -162,11 +162,12 @@ are marked **Behaviour change**.
 
 ### Security
 
+- mcp floor raised to `>=1.30.0` (still `<2.0.0`) so installs cannot resolve a version affected by
+  CVE-2026-59951; the lockfile already pinned 1.30.0 (#129), but the published requirement allowed
+  older versions (#156).
 - `uv.lock`: `mcp` 1.29.0 -> 1.30.0 (fixes CVE-2026-59951, CVE-2026-116684, CVE-2026-116685,
-  CVE-2026-116686) and `certifi` 2026.5.20 -> 2026.10.18 (PYSEC-2026-4320), both within the existing
-  `mcp>=1.3.0,<2.0.0` bound; no other package moved (#129). The `pyproject.toml` floor is unchanged:
-  a fresh `pip install` resolves the newest `mcp` below 2, but an environment that already has an
-  older `mcp` 1.x is not forced up.
+  CVE-2026-116686) and `certifi` 2026.5.20 -> 2026.10.18 (PYSEC-2026-4320); no other package moved
+  (#129).
 - Dependabot ignores semver-major `mcp` bumps: mcp 2.x is a breaking migration for this package
   (#135).
 - `ci.yml` runs with a read-only `GITHUB_TOKEN` (`permissions: contents: read`), resolving the
