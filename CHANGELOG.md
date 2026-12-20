@@ -164,6 +164,12 @@ dependency-lockfile updates only).
 - `render_html` now `html.escape`s dimension names and fix hints (they carry server-controlled
   tool names and descriptions).
 
+### Security
+
+- mcp floor raised to `>=1.30.0` (still `<2.0.0`) so installs cannot resolve a version affected by
+  CVE-2026-59951; the lockfile already pinned 1.30.0 (#129), but the published requirement allowed
+  older versions.
+
 ### Already on `main` since 0.5.3
 
 - `uv.lock`: `pyjwt` 2.13.0 -> 2.15.0, which cleared a red `pip-audit` check (#112), and minor/patch
