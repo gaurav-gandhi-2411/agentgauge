@@ -12,7 +12,12 @@ re-measured here; their provenance is in `reports/` at each tag.
 
 ## [Unreleased]
 
-### Added (provider-compat lint)
+## [0.6.0] - 2026-12-20
+
+The first release since 0.5.3 with package changes. Items that change behaviour for existing users
+are marked **Behaviour change**.
+
+### Added
 
 - **Added (opt-in):** `agentgauge lint --provider-compat`, a zero-LLM rule family
   (`provider_compat_tool_name`, `_schema_depth`, `_ref`, `_schema_size`, `_tool_count`) that flags
@@ -20,20 +25,14 @@ re-measured here; their provenance is in `reports/` at each tag.
   (informational only; it does not predict rejection: in a private validation the ADVISORY tier
   caught 1 of 5 observed rejections, `reports/provider_compat_validation.md` line 71). ADVISORY/INFO only:
   off by default, never fails CI, no existing rule, count or score changes. The size note is a
-  heuristic with no published threshold; see the README subsection for evidence and limits.
+  heuristic with no published threshold; see the README subsection for evidence and limits (#150;
+  the study scripts that produce the cited reports are in #151).
 - **Added (opt-in, own flag):** `agentgauge lint --provider-compat --provider-compat-attributes`
   adds `provider_compat_unsupported_attribute`: ONE INFO summary line per catalog (count of schema
   keywords outside Vertex's documented supported list, plus the top 3 by count). Off by default,
   including under `--provider-compat`, because it fires on most real catalogs at low precision;
   `--provider-compat-attributes` alone is a usage error. `lint_provider_compat()` gained
   `include_attributes=False` for the same reason.
-
-Branch `fix/integrity-hygiene` (not yet merged) changes the package, `pyproject.toml` and the README;
-the entries below it are the commits already on `main` since 0.5.3 (documentation, CI and
-dependency-lockfile updates only).
-
-### Added on `feat/lint-task-specification`
-
 - **`agentgauge lint --tasks FILE` (opt-in, ADVISORY, never changes the exit code).** Zero-LLM
   heuristics (`agentgauge/task_spec.py`) flag tasks that look underspecified: unstated required
   argument, unquoted free-text argument, wrapper-object argument, near-duplicate tool description.
@@ -42,19 +41,13 @@ dependency-lockfile updates only).
   **The wrapper-object check (`task_spec_wrapper_object_arg`) is advisory with measured limits:**
   prospective precision 0.989 [0.950, 1.000] (prospective.json:14), recall 0.121 [0.020, 0.256]
   (prospective.json:15), flagged on 5 of 20 held-out servers (prospective.json:17-18); generalisation
-  beyond those 5 servers is not established.
-- **A near-duplicate tool-name task check was built and removed before release** (not carried
-  forward as an advisory). The regenerated validation report no longer contains it. The existing
-  `name_collision` lint rule is unaffected.
-
-### Changed on `feat/diff-save-trials`
-
+  beyond those 5 servers is not established (#145).
 - **GitHub Action (prototype).** Root `action.yml` is a composite action that gates a PR on committed
   replay files with no model, GPU or secrets: `agentgauge diff --replay-before/--replay-after`, a job
   summary, outputs (`verdict`, `delta`, `ci-low`, `ci-high`, `exit-code`) and a `fail-on` input
   (default `regression`; `insufficient_sensitivity` does not fail). Exit 2 (stale replay, blocked
   audit) always fails. Not on the Marketplace. Self-tested on ubuntu/macOS/Windows by
-  `.github/workflows/action-selftest.yml`.
+  `.github/workflows/action-selftest.yml` (#148).
 - **Replay files can now be written and checked.** New `agentgauge.replay` module (public
   `load_replay` / `save_replay` / `tools_sha256`); `diff --save-before/--save-after` and
   `eval --save` write a v1 file (`"format": "agentgauge-replay"`) recording model, seed,
@@ -62,11 +55,8 @@ dependency-lockfile updates only).
   Legacy bare-list files (including the bundled demo replays) load unchanged. With replay files
   and server paths both given, `diff`/`eval` exit 2 if the live tool schemas (or the `--tasks`
   file) no longer match the recording; `--allow-stale-replay` downgrades that to a warning.
-  Behaviour change: replay + server paths used to ignore the paths; they are now validated and
-  introspected (no model needed).
-
-### Changed on `feat/pytest-plugin`
-
+  **Behaviour change:** replay + server paths used to ignore the paths; they are now validated and
+  introspected (no model needed) (#142).
 - **pytest plugin (`agentgauge.pytest_plugin`, auto-loaded via the `pytest11` entry point).**
   Fixture `agentgauge_diff(replay_before=, replay_after=, [before_server=, after_server=, tasks=])`
   and helper `assert_no_regression(result)` map a replay-pair verdict to a test outcome:
@@ -76,28 +66,7 @@ dependency-lockfile updates only).
   prints a terminal-summary line counting skipped verdicts. No model is ever called; `--agentgauge-live`
   is reserved and live runs are not implemented. New public `replay.staleness_problems`
   (the CLI's staleness comparison, extracted; CLI behaviour unchanged). Opt out with
-  `-p no:agentgauge`.
-
-### Changed on `fix/integrity-hygiene`
-
-- **Per-trial seeds and `--seed` (4c3ba84, 26be3ab).** `run_tasks` passed no seed, so every repeat
-  trial used the adapter default (42) and, on a seeded sampler such as Ollama, returned the same
-  completion: 650 of 720 (tool set, task) groups in the audited variance corpus had exactly zero
-  within-group variance. Each (task, trial) now gets a seed derived from `--seed`, task and trial
-  index (new `--seed` on `diff` and `eval`, default 42). Same inputs give the same seed, so cassette
-  replay stays byte-identical, and both arms share a seed per (task, trial). Hosted-API adapters
-  accept and ignore the seed. **Consequences:** cassettes recorded against the old fixed seed no
-  longer match `run_tasks` calls; historical research scripts that call `run_tasks` now draw different
-  seeds than the runs behind their committed numbers (committed result files are unchanged). The
-  calibration constants derived from the fixed-seed corpus (ICC 0.793, MDE, abstention, null
-  false-alarm strata) are under re-measurement, see below.
-- **Packaging (5d59521).** sdist is now an allow-list (`agentgauge/`, `pyproject.toml`, `README.md`,
-  `LICENSE`, `CHANGELOG.md`): the published 0.5.3 sdist carried 431 files including internal planning
-  documents; the new one has 42 members (35 when first measured; the demo files and `py.typed` came later). `tests/` is deliberately not shipped (it imports `evals/`,
-  `examples/` and `scripts/`). Added `agentgauge/py.typed` (the `Typing :: Typed` classifier was
-  declared without it). The PyPI "Changelog" URL now points at this file. Two mypy errors in
-  `fixer.py` fixed with no behaviour change and `scripts/verify.sh` no longer swallows mypy failures;
-  coverage gate raised from 60% to 90% (measured 92.6%).
+  `-p no:agentgauge` (#149).
 - **First-run experience (1006acb).** New `agentgauge demo` replays a bundled recording (24 tasks,
   `gemma2:9b`, seed 42; provenance in `agentgauge/demo/PROVENANCE.md`) with no GPU, keys or network;
   its honest verdict is `INSUFFICIENT_SENSITIVITY` (joint success 0.667 to 1.000, delta +0.333, 95% CI
@@ -112,15 +81,37 @@ dependency-lockfile updates only).
   runner). `scan`/`fix`/`ci`/`try` are labelled `(legacy)` and `attribute` is hidden from `--help`.
   Known gaps: `diff` still returns `NO_CHANGE` for a real n=1 run; a tasks file naming a tool absent
   from the server is skipped by the audit rather than blocked; a server script that exists but crashes
-  on start still produces the old `McpError` traceback.
-- **README rewrite and integrity corrections.** The README now leads with the demo, drops the
-  "for the first time" claims and the superseded ADVISORY "larger drop" text, withdraws the
-  pre-registered / frozen-protocol framing for experiments whose results predate the protocol
-  (`1493791`, 2026-06-22), and replaces the pooled BLOCKING figure with `type_enum_contradiction`-only
-  effects and tool-set-clustered CIs (`scripts/type_enum_clustered_ci.py`,
-  `evals/fixtures/type_enum_contradiction_clustered.json`). Version narrative moved to
-  `docs/history/`. Figures that depend on the fixed-seed variance study are replaced by a generated
-  block (`scripts/render_readme_metrics.py`).
+  on start still produces the old `McpError` traceback (#123; the n=1 and crash-on-start gaps are
+  closed under Fixed below).
+- **Constraint-coverage check.** `diff`/`eval` print how many tasks are selection-only / partial /
+  full (zero argument constraints / a required parameter or stated value unchecked / neither) and
+  label the verdict `(selection-only)` with a warning when more than half are selection-only
+  (warn, never block). `agentgauge init` scaffolds a fully-constrained worked example. Class counts
+  for every committed corpus: `evals/fixtures/constraint_coverage_corpora.json` (the 253-task
+  argument-degradation corpus: 16 / 211 / 26). All 24 bundled demo tasks are constrained to full
+  coverage (a `ticket_id` constraint on every task); the demo was re-recorded and the replay files
+  came out byte-identical (`agentgauge/demo/PROVENANCE.md`) (#122).
+
+### Changed
+
+- **Per-trial seeds and `--seed` (4c3ba84, 26be3ab).** `run_tasks` passed no seed, so every repeat
+  trial used the adapter default (42) and, on a seeded sampler such as Ollama, returned the same
+  completion: 650 of 720 (tool set, task) groups in the audited variance corpus had exactly zero
+  within-group variance. Each (task, trial) now gets a seed derived from `--seed`, task and trial
+  index (new `--seed` on `diff` and `eval`, default 42). Same inputs give the same seed, so cassette
+  replay stays byte-identical, and both arms share a seed per (task, trial). Hosted-API adapters
+  accept and ignore the seed. **Consequences:** cassettes recorded against the old fixed seed no
+  longer match `run_tasks` calls; historical research scripts that call `run_tasks` now draw different
+  seeds than the runs behind their committed numbers (committed result files are unchanged). The
+  calibration constants derived from the fixed-seed corpus (ICC 0.793, MDE, abstention, null
+  false-alarm strata) were re-measured, see the re-measured calibration entry below (#119).
+- **Packaging (5d59521).** sdist is now an allow-list (`agentgauge/`, `pyproject.toml`, `README.md`,
+  `LICENSE`, `CHANGELOG.md`): the published 0.5.3 sdist carried 431 files including internal planning
+  documents; the new one has 42 members (35 when first measured; the demo files and `py.typed` came later). `tests/` is deliberately not shipped (it imports `evals/`,
+  `examples/` and `scripts/`). Added `agentgauge/py.typed` (the `Typing :: Typed` classifier was
+  declared without it). The PyPI "Changelog" URL now points at this file. Two mypy errors in
+  `fixer.py` fixed with no behaviour change and `scripts/verify.sh` no longer swallows mypy failures;
+  coverage gate raised from 60% to 90% (measured 92.6%) (#120).
 - **Re-measured calibration with per-trial seeds** (`scripts/recalibration_collect.py`,
   `scripts/recalibration_analyze.py`; raw rows, results and manifest in
   `evals/fixtures/recalibration_seedfix/`): same 44 tool sets and 5,535 trials as the original
@@ -131,50 +122,95 @@ dependency-lockfile updates only).
   deterministic model (597 zero-variance groups: 235 identical calls, 362 differing calls with the
   same score). Effective decoding temperature verified above zero
   (`decoding_temperature_check.json`). `--trials` help now quotes these figures and is guarded by a
-  test against drift.
+  test against drift (#121).
 - **Audit semantics.** `degenerate_metrics` now pools both arms (its docstring always said "across
   every trial in a corpus"), so a perfect "after" arm next to an imperfect "before" arm passes; a
   live run of the bundled demo pair had been refused for exactly this. If every trial in both arms
   scores 1.0 (0.0), `diff` reports a distinct `CEILING` (`FLOOR`) verdict with no delta and exits 0.
   `diff --replay-*` and `demo` now run the same trial-level audit as a live run. A pooled constant at
   a non-extreme value (a scorer returning one fixed number) still blocks. The `ceiling_floor` warning
-  now names the arm and says "effect size may be truncated (no headroom above 1.0)".
-- **Constraint-coverage check.** `diff`/`eval` print how many tasks are selection-only / partial /
-  full (zero argument constraints / a required parameter or stated value unchecked / neither) and
-  label the verdict `(selection-only)` with a warning when more than half are selection-only
-  (warn, never block). `agentgauge init` scaffolds a fully-constrained worked example. Class counts
-  for every committed corpus: `evals/fixtures/constraint_coverage_corpora.json` (the 253-task
-  argument-degradation corpus: 16 / 211 / 26). All 24 bundled demo tasks are constrained to full
-  coverage (a `ticket_id` constraint on every task); the demo was re-recorded and the replay files
-  came out byte-identical (`agentgauge/demo/PROVENANCE.md`).
-- **Superseded numbers.** 27 reports and paper sources that still quote the fixed-seed figures now
-  start with a "Historical" banner (`scripts/add_historical_banners.py`); the paper drafts have
-  READMEs itemising their known false or unsupported claims.
-- **UTF-8 pipe output** (975bdd7): the CLI writes UTF-8 to redirected stdout/stderr, fixing a Windows
-  decode crash; a `windows-tests` CI job runs the suite without `PYTHONUTF8`.
+  now names the arm and says "effect size may be truncated (no headroom above 1.0)" (#122).
+- **Behaviour change:** `agentgauge diff` with a single trial per arm now returns `INSUFFICIENT_SENSITIVITY` (exit 0) instead of `NO_CHANGE` / `IMPROVEMENT` / `REGRESSION` / `CEILING` / `FLOOR` computed from a zero-width bootstrap CI; JSON `ci_lo`/`ci_hi` are `null` in that case (#138).
+- A stdio server's stderr is captured to a temp file (`StderrCapture` in `agentgauge/client.py`) and
+  forwarded after the handshake and again at cleanup, not shown live (#139).
 
 ### Fixed
 
+- **Ollama silent prompt truncation (#140).** `OllamaProvider` never set `num_ctx` and never checked
+  for truncation, so a prompt longer than the window was cut off with no error. Every call now sends
+  `options.num_ctx = max(4096, estimated_prompt_tokens + 1024)` rounded up to a power of two, clamped
+  to the model's context length read once per provider from `/api/show` (falls back to the previous
+  behaviour with one warning if that fails). `OllamaTruncationError` is raised before the call when
+  the prompt certainly cannot fit, and after the call when Ollama's `prompt_eval_count` shows a full
+  window or the context-shift signature (count near `num_ctx//2`). **Behaviour change:** an Ollama
+  run that used to complete on a cut-off tool listing now raises `OllamaTruncationError`. Evidence:
+  `docs/evidence/ollama_numctx_live_check.json`, `docs/evidence/ollama_numctx_impact_audit.json`.
+- **Behaviour change:** A stdio server script that crashes on start now gives a one-line `Error: server failed to start: ...` plus the last <=20 lines of its stderr and exit code 2, instead of a ~140-line async traceback ending in `McpError: Connection closed` (exit 1) (#139).
 - `agentgauge lint` text output no longer swallows the `[check_id]` or any `[...]` text in tool names
   and details (they were parsed as Rich markup, and a stray closing tag raised `MarkupError`). The
   same escaping now applies to the audit, fix-preview and prioritized-fixes output. JSON output was
-  unaffected.
+  unaffected (#143).
 - User-supplied paths (`target`, `--out`, `--out-diff`) and file suffixes in Rich status lines are
   escaped too; a path containing `[/x]` used to crash with `MarkupError`.
 - `render_html` now `html.escape`s dimension names and fix hints (they carry server-controlled
   tool names and descriptions).
+- **UTF-8 pipe output** (975bdd7): the CLI writes UTF-8 to redirected stdout/stderr, fixing a Windows
+  decode crash; a `windows-tests` CI job runs the suite without `PYTHONUTF8` (#118).
+- Three recorded sha256 values (provenance records, not package code) matched the CRLF working-copy
+  bytes rather than the committed LF bytes; they are re-recorded over LF bytes, with a tripwire test.
+  No published number changed (#153).
 
-### Already on `main` since 0.5.3
+### Security
 
-- `uv.lock`: `pyjwt` 2.13.0 -> 2.15.0, which cleared a red `pip-audit` check (#112), and minor/patch
-  groups (#92, #113). `pyjwt` is transitive; it is not a direct dependency.
-- CI: stale action pins fixed, daily Dependabot cadence for GitHub Actions (#109); a
-  manifest-provenance gate (#88).
-- Docs and papers: README badges and a bug-report template (#108); brand hero image (#107);
-  corrections to the two papers and their submission notes (#98-#101, #103-#106); consistency-check
-  scripts for the papers (#100, #102); a version-pin checklist in `RELEASING.md` (#105).
-- A stdio server script that crashes on start now gives a one-line `Error: server failed to start: ...` plus the last <=20 lines of its stderr and exit code 2, instead of a ~140-line async traceback ending in `McpError: Connection closed` (exit 1).
-- `agentgauge diff` with a single trial per arm now returns `INSUFFICIENT_SENSITIVITY` (exit 0) instead of `NO_CHANGE` / `IMPROVEMENT` / `REGRESSION` / `CEILING` / `FLOOR` computed from a zero-width bootstrap CI; JSON `ci_lo`/`ci_hi` are `null` in that case.
+- `uv.lock`: `mcp` 1.29.0 -> 1.30.0 (fixes CVE-2026-59951, CVE-2026-116684, CVE-2026-116685,
+  CVE-2026-116686) and `certifi` 2026.5.20 -> 2026.10.18 (PYSEC-2026-4320), both within the existing
+  `mcp>=1.3.0,<2.0.0` bound; no other package moved (#129). The `pyproject.toml` floor is unchanged:
+  a fresh `pip install` resolves the newest `mcp` below 2, but an environment that already has an
+  older `mcp` 1.x is not forced up.
+- Dependabot ignores semver-major `mcp` bumps: mcp 2.x is a breaking migration for this package
+  (#135).
+- `ci.yml` runs with a read-only `GITHUB_TOKEN` (`permissions: contents: read`), resolving the
+  CodeQL `actions/missing-workflow-permissions` alerts (#134).
+- `uv.lock`: `pyjwt` 2.13.0 -> 2.15.0, which cleared a red `pip-audit` check (#112). `pyjwt` is
+  transitive; it is not a direct dependency.
+
+### Removed
+
+- **A near-duplicate tool-name task check was built and removed before release** (not carried
+  forward as an advisory). The regenerated validation report no longer contains it. The existing
+  `name_collision` lint rule is unaffected.
+- `docs/paper/` and `docs/paper2/` are removed from `main`; each is replaced by a short README naming
+  the last commit that contained it and stating that it is superseded (#152).
+
+### Documentation
+
+- **README rewrite and integrity corrections.** The README now leads with the demo, drops the
+  "for the first time" claims and the superseded ADVISORY "larger drop" text, withdraws the
+  pre-registered / frozen-protocol framing for experiments whose results predate the protocol
+  (`1493791`, 2026-06-22), and replaces the pooled BLOCKING figure with `type_enum_contradiction`-only
+  effects and tool-set-clustered CIs (`scripts/type_enum_clustered_ci.py`,
+  `evals/fixtures/type_enum_contradiction_clustered.json`). Version narrative moved to
+  `docs/history/`. Figures that depend on the fixed-seed variance study are replaced by a generated
+  block (`scripts/render_readme_metrics.py`) (#124).
+- **Superseded numbers.** 27 reports and paper sources that still quote the fixed-seed figures now
+  start with a "Historical" banner (`scripts/add_historical_banners.py`); the paper drafts have
+  READMEs itemising their known false or unsupported claims.
+- The EXP-1 `google_workspace` result is corrected: the published 0%/0% was an Ollama context
+  truncation artifact; the rerun with a sized `num_ctx` gives 65%/65% (`docs/evidence/gw_rerun_check.json`).
+  The OUT-OF-REGIME label stands (#141).
+- New `docs/task-authoring-guide.md` (constraint coverage, wrapper arguments, near-duplicates,
+  leakage) (#147) and `docs/integrations-proposal.md` (a design proposal, no code) (#146).
+- README badges and a bug-report template (#108); brand hero image (#107); corrections to the two
+  papers and their submission notes (#98-#101, #103-#106); consistency-check scripts for the papers
+  (#100, #102); a version-pin checklist in `RELEASING.md` (#105).
+
+### Maintenance
+
+- CI: a `check_superseded_values.py` step in the required `hygiene` job with a reviewed allowlist
+  (#137); stale action pins fixed, daily Dependabot cadence for GitHub Actions (#109); a
+  manifest-provenance gate (#88); a `windows-tests` job (#118).
+- `uv.lock`: grouped minor/patch updates (#92, #113, #133 including typer 0.27.2 -> 0.29.3 and httpx
+  0.28.1 -> 0.29.0, #154 pyyaml 6.0.4 -> 6.0.5 and ruff 0.17.6 -> 0.17.7).
 
 ## [0.5.3] - 2026-08-21
 
