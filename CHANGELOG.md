@@ -81,8 +81,8 @@ are marked **Behaviour change**.
   runner). `scan`/`fix`/`ci`/`try` are labelled `(legacy)` and `attribute` is hidden from `--help`.
   Known gaps: `diff` still returns `NO_CHANGE` for a real n=1 run; a tasks file naming a tool absent
   from the server is skipped by the audit rather than blocked; a server script that exists but crashes
-  on start still produces the old `McpError` traceback (#123; the n=1 and crash-on-start gaps are
-  closed under Fixed below).
+  on start still produces the old `McpError` traceback (#123; the n=1 gap is closed under Changed
+  (#138) and the crash-on-start gap under Fixed (#139) below).
 - **Constraint-coverage check.** `diff`/`eval` print how many tasks are selection-only / partial /
   full (zero argument constraints / a required parameter or stated value unchecked / neither) and
   label the verdict `(selection-only)` with a warning when more than half are selection-only
@@ -107,7 +107,8 @@ are marked **Behaviour change**.
   false-alarm strata) were re-measured, see the re-measured calibration entry below (#119).
 - **Packaging (5d59521).** sdist is now an allow-list (`agentgauge/`, `pyproject.toml`, `README.md`,
   `LICENSE`, `CHANGELOG.md`): the published 0.5.3 sdist carried 431 files including internal planning
-  documents; the new one has 42 members (35 when first measured; the demo files and `py.typed` came later). `tests/` is deliberately not shipped (it imports `evals/`,
+  documents; the 0.6.0 sdist has 46 members (35 when the allow-list was first measured; the demo
+  files, `py.typed` and later modules came after). `tests/` is deliberately not shipped (it imports `evals/`,
   `examples/` and `scripts/`). Added `agentgauge/py.typed` (the `Typing :: Typed` classifier was
   declared without it). The PyPI "Changelog" URL now points at this file. Two mypy errors in
   `fixer.py` fixed with no behaviour change and `scripts/verify.sh` no longer swallows mypy failures;
