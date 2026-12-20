@@ -14,7 +14,7 @@ re-measured here; their provenance is in `reports/` at each tag.
 
 ## [0.6.0] - 2026-12-20
 
-The first release since 0.5.3 with package changes. Items that change behaviour for existing users
+Changes since 0.5.3. Items that change behaviour for existing users
 are marked **Behaviour change**.
 
 ### Added
@@ -79,10 +79,8 @@ are marked **Behaviour change**.
   scaffolded GitHub workflow is lint-only by default; the live-diff job is opt-in through the
   repository variable `AGENTGAUGE_LIVE_DIFF=true` (its Ollama install steps are not verified on a
   runner). `scan`/`fix`/`ci`/`try` are labelled `(legacy)` and `attribute` is hidden from `--help`.
-  Known gaps: `diff` still returns `NO_CHANGE` for a real n=1 run; a tasks file naming a tool absent
-  from the server is skipped by the audit rather than blocked; a server script that exists but crashes
-  on start still produces the old `McpError` traceback (#123; the n=1 gap is closed under Changed
-  (#138) and the crash-on-start gap under Fixed (#139) below).
+  Known gap: a tasks file naming a tool absent from the server is skipped by the audit rather than
+  blocked (#123).
 - **Constraint-coverage check.** `diff`/`eval` print how many tasks are selection-only / partial /
   full (zero argument constraints / a required parameter or stated value unchecked / neither) and
   label the verdict `(selection-only)` with a warning when more than half are selection-only
@@ -112,7 +110,7 @@ are marked **Behaviour change**.
   `examples/` and `scripts/`). Added `agentgauge/py.typed` (the `Typing :: Typed` classifier was
   declared without it). The PyPI "Changelog" URL now points at this file. Two mypy errors in
   `fixer.py` fixed with no behaviour change and `scripts/verify.sh` no longer swallows mypy failures;
-  coverage gate raised from 60% to 90% (measured 92.6%) (#120).
+  coverage gate raised from 60% to 90% (92.6% when raised) (#120).
 - **Re-measured calibration with per-trial seeds** (`scripts/recalibration_collect.py`,
   `scripts/recalibration_analyze.py`; raw rows, results and manifest in
   `evals/fixtures/recalibration_seedfix/`): same 44 tool sets and 5,535 trials as the original
