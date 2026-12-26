@@ -12,6 +12,16 @@ re-measured here; their provenance is in `reports/` at each tag.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
+Patch release: one bug fix, no new features.
+
+### Fixed
+
+- A prompt that cannot fit the Ollama model's context window (for example, a large tool catalog on a model
+  with a small maximum context) now ends with a one-line error and exit code 2. In 0.6.0 the check itself
+  worked, but the error reached the user as a Python traceback with exit code 1.
+
 ## [0.6.0] - 2026-12-20
 
 Changes since 0.5.3. Items that change behaviour for existing users
