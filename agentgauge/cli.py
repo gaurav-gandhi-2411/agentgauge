@@ -49,7 +49,13 @@ from agentgauge.harness import (
 from agentgauge.linter import LintReport, lint_tool_set
 from agentgauge.provider_compat import lint_provider_compat
 from agentgauge.provider_config import create_provider, load_provider_config
-from agentgauge.providers import MockProvider, OllamaProvider, Provider, ProviderUnreachableError
+from agentgauge.providers import (
+    MockProvider,
+    OllamaProvider,
+    OllamaTruncationError,
+    Provider,
+    ProviderUnreachableError,
+)
 from agentgauge.replay import (
     ReplayError,
     ReplayFile,
@@ -177,6 +183,8 @@ def _run(coro: Coroutine[Any, Any, _T]) -> _T:
         return asyncio.run(coro)
     except CliError as exc:
         raise _fail(str(exc), hint=exc.hint) from None
+    except OllamaTruncationError as exc:
+        raise _fail(str(exc)) from None
     except ProviderUnreachableError as exc:
         raise _fail(str(exc), hint=_NO_MODEL_HINT) from None
     except httpx.ConnectError as exc:

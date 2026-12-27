@@ -26,7 +26,7 @@ from agentgauge.client import MCPClient, ServerInfo, ToolCallResult
 from agentgauge.constraints import BlindTask
 from agentgauge.demo import after_server, before_server
 from agentgauge.harness import TrialOutcome, Verdict
-from agentgauge.providers import OllamaProvider, ProviderUnreachableError
+from agentgauge.providers import OllamaProvider, ProviderUnreachableError, check_truncation
 
 DEMO = Path(cli.__file__).parent / "demo"
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -317,6 +317,40 @@ class TestOllamaUnreachable:
         from agentgauge.providers import MockProvider
 
         asyncio.run(cli._preflight_provider(MockProvider()))  # must not raise
+
+
+class TestOllamaTruncation:
+    """0.6.0 let OllamaTruncationError reach the user as a traceback (exit 1)."""
+
+    @respx.mock
+    def test_prompt_larger_than_the_model_is_one_line_and_exit_2(self) -> None:
+        # Real provider and real size check; only the HTTP replies are faked. The model's maximum
+        # context is too small for any prompt, so the check raises before /api/chat is called.
+        base = OllamaProvider.BASE_URL
+        respx.get(f"{base}/api/version").respond(json={"version": "0.0.0"})
+        respx.post(f"{base}/api/show").respond(json={"model_info": {"gemma2.context_length": 16}})
+        chat = respx.post(f"{base}/api/chat").respond(json={})
+        result = CliRunner().invoke(
+            app, ["scan", str(DEMO / "before_server.py"), "--model", "gemma2:9b", "--trials", "1"]
+        )
+        out = _flat(result.output)
+        assert result.exit_code == 2, result.output
+        assert "Error: Ollama model 'gemma2:9b' has a maximum context of 16 tokens" in out
+        assert "Traceback" not in result.output and "OllamaTruncationError" not in result.output
+        assert not chat.called
+
+    def test_truncation_found_after_the_call_is_mapped(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        async def raising() -> None:
+            check_truncation(4096, 4096, "m")
+
+        with pytest.raises(cli.typer.Exit) as exc:
+            cli._run(raising())
+        assert exc.value.exit_code == 2
+        err = capsys.readouterr().err
+        assert err.startswith("Error: Ollama model 'm' evaluated 4096 prompt tokens")
+        assert len(err.splitlines()) == 1
 
 
 # ----------------------------------------------------------------- item 3: --mock refusal
