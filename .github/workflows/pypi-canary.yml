@@ -105,9 +105,29 @@ jobs:
       - name: agentgauge lint (zero-LLM quickstart step)
         run: agentgauge lint echo_server.py
 
-      # --mock: no live inference on this runner (no paid provider, no local Ollama available).
-      - name: agentgauge diff --mock
-        run: agentgauge diff echo_server.py echo_server.py --tasks tasks.json --mock
+      # No live inference on this runner (no paid provider, no local Ollama), so the verdict path is
+      # exercised through the bundled replay demo, as in the README quickstart.
+      - name: agentgauge demo (bundled replay, no model)
+        run: agentgauge demo
+
+      - name: agentgauge diff --replay-* on the extracted demo files
+        run: |
+          agentgauge demo --extract demo_files
+          agentgauge diff --replay-before demo_files/replay_before.json \
+            --replay-after demo_files/replay_after.json
+
+      # Since 0.6.0 `diff --mock` is refused with exit 2 (the mock gives one canned reply, so it
+      # cannot produce a verdict). Check that the refusal still happens cleanly.
+      - name: agentgauge diff --mock (must refuse with exit 2)
+        run: |
+          set +e
+          agentgauge diff echo_server.py echo_server.py --tasks tasks.json --mock
+          code=$?
+          set -e
+          if [ "$code" -ne 2 ]; then
+            echo "expected exit code 2 (--mock refused), got $code"
+            exit 1
+          fi
 
       - name: agentgauge attribute (experimental gate must still refuse cleanly)
         run: |
